@@ -8,6 +8,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 - Every commit adds a line to `CHANGELOG.md` under today's date (`## YYYY-MM-DD`) and ends with "🤖 Generated with Claude Code" only: no session link, no trailer, no model name.
 - The repository is public: no private data. `.claude/` and `PROMPT.md` stay out of commits.
 - Keep the glass panels on phone and desktop and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
+- A push to `main` deploys https://starfall-sleigh.laszlokasa6.workers.dev by itself.
 
 ## Rules of the engine
 

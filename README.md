@@ -1,5 +1,7 @@
 # Starfall Sleigh
 
+**Play it live: https://starfall-sleigh.laszlokasa6.workers.dev**
+
 A 3D Christmas game for the browser, on PC and phone. The stars have fallen into a snowy valley: bring them home with your reindeer sleigh, then race the other sleighs.
 Plain ES modules and three.js 0.180, no build step. Online rooms run on a small Cloudflare Worker. Sound and music are made in code.
 

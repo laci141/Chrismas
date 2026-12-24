@@ -13,6 +13,7 @@
 - Sleigh bells, wind, and two old carols on a music box, all made in code.
 - Glass panels and controls for keyboard and phone, three strengths of rivals, graphics levels that adapt by themselves.
 - Tests for the rules, an automatic player, browser checks, and prompts for better pictures in `docs/image-prompts.md`.
+- `tools/check/online.cjs` can also test the live address.
 
 ### Fixed
 

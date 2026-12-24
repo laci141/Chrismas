@@ -1,4 +1,5 @@
-// Rooms with the real server code. Usage: node tools/check/online.cjs <server|race> [out folder]
+// Rooms with the real server code. Usage: node tools/check/online.cjs <server|race> [out folder] [address]
+//   Without an address a local server is started; with one the live game is tested.
 //   server  bare connections: codes, full rooms, rights of the host, broken messages, a host who leaves
 //   race    two browsers in one room; then the host closes the page
 const assert = require('node:assert/strict');
@@ -8,9 +9,9 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { open } = require('./lib.cjs');
 
-const [part = 'server', out] = process.argv.slice(2);
+const [part = 'server', out, live] = process.argv.slice(2);
 const port = part === 'server' ? 8791 : 8792;
-const home = `http://127.0.0.1:${port}/`;
+const home = live ?? `http://127.0.0.1:${port}/`;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const until = async (what, test, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await test(); if (v) return v; if (Date.now() > end) throw new Error(`waited in vain: ${what}`); await pause(100); } };
 const makeRoom = async () => (await (await fetch(`${home}api/rooms`, { method: 'POST' })).json()).code;
@@ -95,10 +96,10 @@ const parts = {
 };
 
 const state = mkdtempSync(join(tmpdir(), 'rooms-'));
-const server = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', state, '--inspector-port', String(port + 100)], { cwd: join(__dirname, '../..'), detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', NO_PROXY: '127.0.0.1,localhost' } });
+const server = live ? null : spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', state, '--inspector-port', String(port + 100)], { cwd: join(__dirname, '../..'), detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', NO_PROXY: '127.0.0.1,localhost' } });
 let log = '';
-for (const s of [server.stdout, server.stderr]) s.on('data', (d) => { log += d; });
-const stop = (code) => { try { process.kill(-server.pid); } catch { /* already gone */ } process.exit(code); };
+for (const s of server ? [server.stdout, server.stderr] : []) s.on('data', (d) => { log += d; });
+const stop = (code) => { try { if (server) process.kill(-server.pid); } catch { /* already gone */ } process.exit(code); };
 until('the server', async () => { try { return (await fetch(`${home}api/rooms`)).ok; } catch { return false; } }, 30000)
   .then(() => parts[part]())
   .then((faults) => { console.log(`${part}: ${faults.join('\n') || 'passed, no errors'}`); stop(faults.length ? 1 : 0); })
