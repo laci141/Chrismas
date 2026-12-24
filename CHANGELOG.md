@@ -17,6 +17,7 @@
 - Sleigh bells, wind, and two old carols on a music box, all made in code.
 - Glass panels and controls for keyboard and phone, three strengths of rivals, graphics levels that adapt by themselves.
 - Tests for the rules, an automatic player, browser checks, and prompts for better pictures in `docs/image-prompts.md`.
+- Challenge a friend: a ghost lap travels inside a link, the friend races the named ghost and can send a lap back.
 - `tools/check/online.cjs` can also test the live address.
 - `docs/HANDOFF.md`: state, open work, lessons and solved faults; `CLAUDE.md` tidied.
 
@@ -25,8 +26,10 @@
 - The Milky Way runs level over the mountains in every direction and stays sharp at speed.
 - Reindeer trot when slow and gallop when fast: feet that stand and pull, folding legs and a back that bends.
 - Stars lie on side paths instead of anywhere in the wood.
+- The ghost sleigh is a stronger blue and easier to see on snow.
 - Beams of the stars and all Christmas lamps rise slowly, shine for 6 seconds and rest; nothing flashes.
 
 ### Fixed
 
+- Typing a name no longer switches the sound or the full screen.
 - A sleigh with its nose against a tree can turn on the spot, so nobody gets stuck.

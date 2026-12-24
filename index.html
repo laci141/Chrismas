@@ -102,11 +102,26 @@
   <button id="room-leave">Menu</button>
 </section>
 
+<section id="invite" class="glass panel" aria-label="Challenge of a friend">
+  <h2 id="invite-title"></h2>
+  <p id="invite-text"></p>
+  <p id="invite-time"></p>
+  <button id="invite-go" class="main"></button>
+  <button id="invite-leave">Menu</button>
+</section>
+
 <section id="done" class="glass panel" aria-label="Result">
   <h2 id="result-title"></h2>
   <p id="result-text"></p>
+  <div id="versus" hidden><div><span>You</span><b id="versus-me"></b></div><div><span id="versus-name"></span><b id="versus-rival"></b></div></div>
   <dl id="result-rows"></dl>
   <ol id="result-table" class="people"></ol>
+  <div id="duel-box" hidden>
+    <label>Your name <input id="duel-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+    <button id="duel-send"></button>
+    <p id="duel-note" role="status"></p>
+    <input id="duel-link" aria-label="Link for your friend" readonly hidden>
+  </div>
   <button id="next" class="main"></button>
   <button id="leave">Menu</button>
 </section>

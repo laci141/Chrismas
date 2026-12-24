@@ -1,5 +1,6 @@
-// Plays like a person. Usage: node tools/check/play.cjs <keys|touch|eve> [out folder]
+// Plays like a person. Usage: node tools/check/play.cjs <keys|touch|eve|duel|duel-phone> [out folder]
 //   keys  real keys: steer, drift, boost, reset, pause, menu     touch  thumbs on a phone
+//   duel  a lap goes to a friend as a link, the friend beats it and sends one back; duel-phone the same on a phone
 //   eve   Christmas Eve from the menu to the result of the race
 const assert = require('node:assert/strict');
 const { open } = require('./lib.cjs');
@@ -90,6 +91,75 @@ const parts = {
     assert.deepEqual(clash, []);
     return g;
   },
+  async duel(phone = false) {
+    const g = await open({ size: phone ? '390x844' : '1280x720', touch: phone, out, settings: { quality: 'high' } });
+    const { page } = g;
+    const press = (at) => (phone ? page.tap(at) : page.click(at));
+    const lap = async () => {
+      await g.run(200);
+      await page.waitForFunction(() => STARFALL.screen === 'done', null, { timeout: 20000 });
+    };
+    // Both ways a link can leave the game: the share menu on a phone, the clipboard elsewhere.
+    await page.evaluate(() => {
+      navigator.share = async ({ url }) => { window.sent = url; };
+      navigator.clipboard.writeText = async (url) => { window.sent = url; };
+      STARFALL.auto = true;
+      STARFALL.start('ghost');
+    });
+    await lap();
+    await page.fill('#duel-name', '');
+    await page.locator('#duel-name').pressSequentially('Mammamwmmmwm');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('starfall-sleigh:settings')).muted), true, 'typing a name leaves the sound alone');
+    await press('#duel-send');
+    await page.waitForFunction(() => window.sent);
+    await g.shot('duel-send');
+    const link = await page.evaluate(() => window.sent);
+    console.log('link:', link.length, 'characters');
+
+    // The friend: nothing saved, and a slower best lap of their own must not matter.
+    await page.evaluate(() => localStorage.removeItem('starfall-sleigh:records'));
+    await page.goto(link);
+    await page.reload();
+    await page.waitForFunction(() => globalThis.STARFALL?.screen === 'invite', null, { timeout: 45000 });
+    await page.waitForTimeout(700);
+    await g.shot('duel-invite');
+    assert.equal(await page.textContent('#invite-title'), 'Mammamwmmmwm challenges you');
+    await page.evaluate(() => { STARFALL.auto = true; navigator.share = async ({ url }) => { window.sent = url; }; navigator.clipboard.writeText = async (url) => { window.sent = url; }; });
+    await press('#invite-go');
+    // A little to the side and slower, so that the ghost can be seen.
+    await page.evaluate(() => { const { game } = STARFALL; game.auto = function () { return { ...Object.getPrototypeOf(this).auto.call(this), gas: this.time > 2 && this.time < 5 ? 0 : 1 }; }; });
+    await g.run(9.4);
+    await page.waitForTimeout(900);
+    await page.evaluate(() => { STARFALL.loop.paused = true; });
+    await page.waitForTimeout(300);
+    await g.shot('duel-race');
+    assert.equal(await page.locator('#names span:not([hidden])').textContent(), 'Mammamwmmmwm');
+    const clear = await page.evaluate(() => document.getElementById('stats').getBoundingClientRect().right <= document.getElementById('mapbox').getBoundingClientRect().left);
+    assert.ok(clear, 'a long name stays off the map');
+    await page.evaluate(() => { STARFALL.loop.paused = false; });
+    await lap();
+    assert.equal(await page.textContent('#result-title'), 'Mammamwmmmwm was faster');
+    await g.shot('duel-lost');
+    await press('#next');
+    await page.evaluate(() => { STARFALL.game.player.power = 1.2; });
+    await lap();
+    assert.equal(await page.textContent('#result-title'), 'You beat Mammamwmmmwm');
+    await press('#duel-send');
+    await page.waitForFunction(() => window.sent?.includes('#lap='));
+    assert.notEqual(await page.evaluate(() => window.sent), link);
+    await g.shot('duel-won');
+    await press('#leave');
+    assert.equal(await page.evaluate(() => location.hash), '');
+    // A link that was cut off, opened in the page that is already there.
+    await page.evaluate((l) => { location.hash = l.slice(0, -40).split('#')[1]; }, link);
+    await page.waitForFunction(() => STARFALL.screen === 'invite', null, { timeout: 9000 });
+    assert.equal(await page.textContent('#invite-title'), 'This link is damaged');
+    await g.shot('duel-damaged');
+    await press('#invite-go');
+    assert.equal((await state(page)).kind, 'ghost');
+    return g;
+  },
+  async 'duel-phone'() { return parts.duel(true); },
   async eve() {
     const g = await open({ size: '960x540', out });
     const { page } = g;

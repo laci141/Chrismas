@@ -128,9 +128,11 @@ export class World {
       this.#throwSnow(s, pose, dt, i === 0);
     }
     this.fleet.commit();
-    this.#nameOthers(game, screen);
     const g = game.ghostAt?.();
-    this.ghost.show(g && game.time > 0 ? 1 : 0);
+    // Before a duel the rival waits beside the player.
+    if (g && screen === 'invite') { g[0] += Math.cos(me.h) * 3 + Math.sin(me.h) * 7; g[2] += Math.cos(me.h) * 7 - Math.sin(me.h) * 3; g[1] = this.valley.heightAt(g[0], g[2]); }
+    this.ghost.show(g && (game.time > 0 || screen === 'invite') ? 1 : 0);
+    this.#nameOthers(game, screen, g);
     if (g) {
       const speed = this.ghostLast ? Math.hypot(g[0] - this.ghostLast[0], g[2] - this.ghostLast[2]) / Math.max(dt, 0.001) : 0;
       this.ghost.set(0, { x: g[0], y: g[1], z: g[2], h: g[3], speed: Math.min(30, speed), air: 0 }, this.valley, dt);
@@ -166,11 +168,13 @@ export class World {
 
   splat(sleigh) { splat(this.spray, sleigh); }
 
-  /** Names over the sleighs of other people in an online race. */
-  #nameOthers(game, screen) {
+  /** Names over the sleighs of other people in an online race, and over the ghost of a friend. */
+  #nameOthers(game, screen, ghost) {
     this.tags ??= Array.from({ length: 8 }, () => document.getElementById('names').appendChild(document.createElement('span')));
     this.tags.forEach((tag, i) => {
-      const r = game.online && screen === 'play' ? game.racers[i] : null;
+      let r = game.online && screen === 'play' ? game.racers[i] : null;
+      // While the ghost is inside the player's own sleigh, its name would look like the player's.
+      if (i === 0 && ghost && game.ghost.name && screen === 'play' && game.time > 0 && Math.hypot(ghost[0] - game.player.x, ghost[2] - game.player.z) > 3) r = { id: 'ghost', human: true, name: game.ghost.name, sleigh: { x: ghost[0], y: ghost[1], z: ghost[2] } };
       let seen = Boolean(r && r.id && r.human && !r.out);
       if (seen) {
         const at = new THREE.Vector3(r.sleigh.x, r.sleigh.y + 2.7, r.sleigh.z);

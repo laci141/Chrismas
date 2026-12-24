@@ -13,7 +13,7 @@ Plain ES modules and three.js 0.180, no build step. Online rooms run on a small 
 | **Star hunt** | All twelve stars against the clock, with medals. The stars lie somewhere else every day. |
 | **Knockout race** | Eight sleighs, two laps. The last one at every gate is out, three reach the finish. |
 | **Race with friends** | The knockout race online: open a room, send the code, up to eight people. Computer drivers take the free places. |
-| **Ghost lap** | One lap against your own best drive. |
+| **Ghost lap** | One lap against your own best drive. Send the lap to a friend as a link: they race your ghost and can send their lap back. The whole lap is inside the link, nothing is stored on a server. |
 
 Every star lies on a side path that leads back to the trail; pink lights show the way. Three tasks a day, one of them a hidden golden present, open new sleigh colours.
 

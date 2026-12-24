@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-24, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka az ösvények, az új térkép, a napi feladatok és az új vágta volt. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a szellemfutam küldése linkkel volt. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -29,11 +29,11 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 - [ ] Természetes-e az új vágta játék közben (a mozgóképes mintán jobbnak láttad).
 - [ ] Túl nehéz-e megtalálni az arany ajándékot, és nem túl erős-e a hógolyó.
 - [ ] Igazi online verseny két külön otthonból. Eddig két böngészővel ment, ugyanazon a gépen.
+- [ ] Szellemfutam-link valódi csevegőappban: átmegy-e a teljes, kb. 1200 karakteres link.
 - [ ] iPhone, Safari és Firefox. Eddig csak Chromiumban és telefonméretű ablakban néztük.
 
 **Későbbi ötletek (nincs eldöntve):**
 
-- [ ] Szellemfutam küldése linkkel egy barátnak
 - [ ] Csillaggyűjtés közösen, online
 - [ ] Második völgy, másik pályával
 
@@ -48,6 +48,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Karácsony este ideje | `EVENING` a `src/sim/hunt.js` fájlban |
 | Késés az online versenyben, ha ugrálnak a szánok | `LATE` a `src/sim/netrace.js` fájlban |
 | Feladatok és szánszínek | `POOL` és `PAINTS` a `src/sim/missions.js` fájlban |
+| Szellemkör linkjének pontossága és leghosszabb köre | `STEPS`, `LONGEST` a `src/sim/duel.js` fájlban; ha változik a pálya vagy a formátum, `VERSION` is emelkedjen |
 | Ösvények helye | `LOOPS` és `CUTS` a `src/sim/valley.js` fájlban |
 
 ## 2. A mai kész munkák (2026-12-24)
@@ -62,6 +63,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | `aa71a10` | Az online próba az élő címet is tudja vizsgálni |
 | `236df49` | Robbanó ajándékok, hógolyó, vízszintes Tejút, lassú fények |
 | `21c513c` | 14 ösvény, 4 rövidítés, vezető fények, új térkép, napi feladatok, új vágta |
+| „Add ghost lap challenges…” | Szellemfutam küldése linkkel, visszavágó, erősebb kék szellem |
 
 ## 3. Fontos tanulságok
 

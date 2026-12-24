@@ -12,7 +12,7 @@ export const FIELD = 8;
 
 /** What the stars brought home on Christmas Eve are worth at the start of the race. */
 export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
-const RATE = 0.125; // seconds between two ghost samples
+export const RATE = 0.125; // seconds between two ghost samples
 export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.88, 0.97], fierce: [0.95, 1.03] };
 export const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
 

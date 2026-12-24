@@ -13,6 +13,7 @@ export class Input {
     this.fingers = new Map();
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.matches?.('input')) return; // typing a name
       if (ONCE[e.code] && !e.repeat) onAction(ONCE[e.code]);
       if (!KEYS[e.code] || !isPlaying()) return;
       e.preventDefault();

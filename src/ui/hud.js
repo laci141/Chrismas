@@ -60,8 +60,8 @@ export class Hud {
     } else {
       this.#text('big', formatTime(Math.max(0, game.time)).slice(0, -2));
       this.#text('label', '');
-      this.#text('time', game.ghost ? `Best ${formatTime(game.ghost.time)}` : 'No best time yet');
-      this.#text('extra', 'One lap');
+      this.#text('time', game.ghost ? `${game.ghost.name ? 'Beat' : 'Best'} ${formatTime(game.ghost.time)}` : 'No best time yet');
+      this.#text('extra', game.ghost?.name ? `${game.ghost.name}’s lap` : 'One lap');
       this.#text('where', `Finish in ${Math.max(0, Math.round(game.goal - game.racers[0].dist))} m`);
     }
   }

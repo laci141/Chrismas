@@ -7,6 +7,7 @@ import { formatTime } from './core/math.js';
 import { load, save } from './core/storage.js';
 import { loadAssets } from './render/assets.js';
 import { World } from './render/world.js';
+import { unpackLap } from './sim/duel.js';
 import { CARRY, daySeed, EVENING, Hunt, STARS } from './sim/hunt.js';
 import { Missions, PAINTS } from './sim/missions.js';
 import { NetRace } from './sim/netrace.js';
@@ -14,6 +15,7 @@ import { headStart, Race } from './sim/race.js';
 import { Network } from './sim/network.js';
 import { REST } from './sim/sleigh.js';
 import { Valley } from './sim/valley.js';
+import { Duel } from './ui/duel.js';
 import { clock, Hud, nth } from './ui/hud.js';
 import { Lobby, SEAT_COLORS } from './ui/lobby.js';
 
@@ -23,8 +25,8 @@ const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
 const settings = { level: 'keen', quality: 'auto', muted: false, name: '', paint: 'Red', ...load('settings', {}) };
 const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
 
-let screen = 'loading'; // loading, menu, play, pause, done
-let mode = 'eve'; // eve, eve-race, hunt, race, ghost, net
+let screen = 'loading'; // loading, menu, room, invite, play, pause, done
+let mode = 'eve'; // eve, eve-race, hunt, race, ghost, duel, net
 let game;
 let home = 12; // stars that stand in the sky
 let aurora = true;
@@ -36,6 +38,8 @@ let network;
 let way = null; // to the next star, or home
 let mapOpen = false;
 let lobby;
+let duel;
+let rival = null; // lap of a friend: name, time, trace
 let seats = []; // ids of the people in the online race, by seat
 let auto = false; // test player
 const sound = new Sound(settings.muted);
@@ -44,7 +48,7 @@ const show = (next) => {
   screen = next;
   document.body.dataset.screen = next;
   input?.clear();
-  const focus = { menu: 'play-eve', pause: 'resume', done: 'next', room: 'room-create' }[next];
+  const focus = { menu: 'play-eve', pause: 'resume', done: 'next', room: 'room-create', invite: 'invite-go' }[next];
   if (focus && !input?.touch) $(focus)?.focus({ preventScroll: true });
 };
 
@@ -60,7 +64,7 @@ function start(next, tank = {}) {
   } else {
     home = STARS;
     aurora = true;
-    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost', ghost: records.ghost, seed: next === 'ghost' ? 24 : 7 + Math.floor(Math.random() * 1000), ...tank });
+    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost' || next === 'duel', ghost: next === 'duel' ? rival : records.ghost, seed: next === 'ghost' || next === 'duel' ? 24 : 7 + Math.floor(Math.random() * 1000), ...tank });
     sound.play('race');
   }
   enter();
@@ -149,6 +153,27 @@ function openRoom(code) {
   lobby.open(code);
 }
 
+/** Somebody opened the link of a friend's lap. */
+async function openDuel() {
+  const text = location.hash.match(/^#lap=(.*)$/)?.[1];
+  if (text === undefined || mode === 'net') return false;
+  const lap = await unpackLap(text);
+  lobby.leave();
+  toMenu(true);
+  rival = lap;
+  $('invite-title').textContent = lap ? `${lap.name} challenges you` : 'This link is damaged';
+  $('invite-text').textContent = lap ? `Beat this lap. ${lap.name}’s ghost drives beside you.` : 'It was cut off on the way or comes from another version of the game. Ask your friend to send it again.';
+  $('invite-time').textContent = lap ? formatTime(lap.time) : '';
+  $('invite-go').textContent = lap ? `Race ${lap.name}’s ghost` : 'Drive your own lap';
+  $('invite-go').onclick = () => start(lap ? 'duel' : 'ghost');
+  if (lap) {
+    game = new Race(world.valley, { solo: true, ghost: lap, seed: 24 });
+    world.snap(game.player);
+  }
+  show('invite');
+  return true;
+}
+
 function showTable() {
   $('result-table').replaceChildren(...game.table.map((r) => {
     const li = document.createElement('li');
@@ -165,9 +190,12 @@ function showTable() {
   $('next').textContent = !ready ? 'Others are still racing' : lobby.isHost ? 'Race again' : 'The host starts the next race';
 }
 
-function toMenu() {
+/** `keep` leaves the lap of a friend in the address, so that a reload brings it back. */
+function toMenu(keep = false) {
   openMap(false);
   mode = 'eve';
+  rival = null;
+  if (!keep && location.hash.startsWith('#lap=')) history.replaceState(null, '', location.pathname + location.search);
   way = null;
   game = new Hunt(world.valley);
   world.paint();
@@ -188,6 +216,8 @@ function finish(e) {
   const store = () => save('records', records);
   next.disabled = false;
   $('result-table').replaceChildren();
+  $('versus').hidden = true;
+  duel.offer(null);
   if (mode === 'net') {
     title.textContent = e.reached ? (e.place === 1 ? 'You won the race' : `${nth(e.place)} place`) : `Out in ${nth(e.place)} place`;
     text.textContent = '';
@@ -219,12 +249,29 @@ function finish(e) {
     next.textContent = 'Race again';
     const again = mode;
     next.onclick = () => { if (again === 'eve-race') lineUp(home); else start('race'); };
+  } else if (mode === 'duel') {
+    const won = e.time < rival.time;
+    const lap = { time: e.time, trace: game.trace };
+    if (!records.ghost || e.time < records.ghost.time) { records.ghost = lap; store(); }
+    title.textContent = won ? `You beat ${rival.name}` : `${rival.name} was faster`;
+    text.textContent = won ? `Send your lap back and see if ${rival.name} can answer.` : 'Try again, or send your lap back all the same.';
+    $('versus').hidden = false;
+    $('versus-me').textContent = formatTime(e.time);
+    $('versus-name').textContent = rival.name;
+    $('versus-rival').textContent = formatTime(rival.time);
+    $('versus-me').parentElement.classList.toggle('win', won);
+    $('versus-rival').parentElement.classList.toggle('win', !won);
+    rows([['Difference', `${won ? '−' : '+'}${Math.abs(e.time - rival.time).toFixed(3)} s`]]);
+    duel.offer(lap, { label: 'Send my lap back', main: won, askName: !settings.name });
+    next.textContent = 'Try again';
+    next.onclick = () => start('duel');
   } else {
     const old = records.ghost?.time;
     if (e.better) { records.ghost = { time: e.time, trace: game.trace }; store(); }
     title.textContent = !old ? 'First lap saved' : e.better ? 'New best lap' : 'The ghost was faster';
-    text.textContent = e.better ? 'Your ghost now drives this lap.' : 'Try again: your best lap drives beside you.';
+    text.textContent = e.better ? 'Send this lap to a friend. Your ghost drives beside them.' : 'Try again: your best lap drives beside you.';
     rows([['Your lap', formatTime(e.time)], ['Best lap', formatTime(records.ghost.time)], ...(old ? [['Difference', `${e.time < old ? '−' : '+'}${Math.abs(e.time - old).toFixed(2)} s`]] : [])]);
+    duel.offer(records.ghost, { label: e.better ? 'Challenge a friend' : 'Send my best lap', main: e.better });
     next.textContent = 'Next lap';
     next.onclick = () => start('ghost');
   }
@@ -260,7 +307,7 @@ function handle(e) {
 let wayAge = 0;
 const loop = new FixedLoop({
   step(dt) {
-    if (screen === 'menu' || screen === 'room' || !game) return;
+    if (['menu', 'room', 'invite'].includes(screen) || !game) return;
     for (const s of game.sleighs) s.before = { x: s.x, y: s.y, z: s.z, h: s.h };
     const wish = screen === 'play' && !game.done ? (auto ? game.auto() : input.read()) : { ...REST, brake: game.kind === 'hunt' ? 1 : 0 };
     if (game.done && game.player.speed < 0.5) wish.brake = 0;
@@ -372,13 +419,19 @@ async function boot() {
     onRoom: (room) => { if (mode === 'net') { game.setPeople(lobby.isHost, (seat) => room.players.some((p) => p.id === seats[seat])); if (screen === 'done') showTable(); } },
     onLost: () => { if (mode === 'net') { toMenu(); show('room'); } },
   });
+  duel = new Duel({
+    name: () => settings.name, touch: () => input.touch,
+    saveName: (name) => { settings.name = $('player-name').value = name; save('settings', settings); },
+  });
+  $('invite-leave').onclick = () => toMenu();
+  addEventListener('hashchange', openDuel);
   $('play-friends').onclick = () => openRoom();
   $('room-leave').onclick = () => { lobby.leave(); show('menu'); };
   addEventListener('resize', () => world.resize());
   document.addEventListener('visibilitychange', () => { lobby.link?.send({ t: 'away', away: document.hidden }); if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   const invited = new URLSearchParams(location.search).get('room');
-  if (invited) openRoom(invited); else toMenu();
+  if (invited) openRoom(invited); else if (!await openDuel()) toMenu();
   loop.start();
 }
 

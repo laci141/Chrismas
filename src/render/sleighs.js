@@ -93,7 +93,7 @@ const LEGS = /* glsl */ `
 
 /** kind: 'photo' for sleigh and driver, 'deer', 'gifts', 'cargo'. `gain` brings painted parts to the brightness of the paint. */
 function material(kind, ghost, map = null, mask = null, gain = 1) {
-  const m = new THREE.MeshStandardMaterial({ map, vertexColors: kind === 'cargo', roughness: kind === 'deer' ? 0.9 : 0.62, alphaTest: kind === 'gifts' ? 0.5 : 0, transparent: ghost, opacity: ghost ? 0.42 : 1, depthWrite: !ghost });
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: kind === 'cargo', roughness: kind === 'deer' ? 0.9 : 0.62, alphaTest: kind === 'gifts' ? 0.5 : 0, transparent: ghost, opacity: ghost ? 0.66 : 1, depthWrite: !ghost });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uMask: { value: mask }, uGain: { value: gain } });
     shader.vertexShader = shader.vertexShader
@@ -109,7 +109,7 @@ function material(kind, ghost, map = null, mask = null, gain = 1) {
       .replace('#include <emissivemap_fragment>', `${kind === 'photo' ? 'totalEmissiveRadiance += vec3(1., .62, .26) * spot.g * 2.6;' : ''}
         // Snow all around throws light back, so the side turned away is never black.
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.20, .23, .31);
-        totalEmissiveRadiance += vec3(1., .04, .02) * vNose * 1.6;${ghost ? ' totalEmissiveRadiance += vec3(.15, .3, .55);' : ''}`);
+        totalEmissiveRadiance += vec3(1., .04, .02) * vNose * 1.6;${ghost ? ' diffuseColor.rgb *= vec3(.35, .6, 1.); totalEmissiveRadiance = totalEmissiveRadiance * vec3(.3, .6, 1.) + vec3(.01, .13, .62);' : ''}`);
   };
   m.customProgramCacheKey = () => `${kind}${ghost}`;
   return m;
