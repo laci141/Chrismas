@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GATES } from '../sim/race.js';
-import { TRAIL_HALF } from '../sim/valley.js';
+import { PATH_HALF, TRAIL_HALF } from '../sim/valley.js';
 import { giftGeometry } from './buildings.js';
 import { RHYTHM_GLSL } from './rhythm.js';
 import { lamps, starShape } from './village.js';
@@ -205,13 +205,55 @@ export class Shards {
   }
 }
 
+/** Pink lights that drift slowly ahead on the way to the next star. */
+export class Guide {
+  constructor(scene, sprite) {
+    this.count = 16;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.count * 3), 3));
+    g.setAttribute('aOn', new THREE.BufferAttribute(new Float32Array(this.count), 1));
+    this.uniforms = { uMap: { value: sprite }, uTall: { value: 800 } };
+    this.points = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: this.uniforms, transparent: true, depthWrite: false,
+      vertexShader: 'attribute float aOn; uniform float uTall; varying float vA; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; vA = aOn * smoothstep(3., 9., -v.z); gl_PointSize = vA < .01 ? 0. : clamp(1.5 * uTall / -v.z, 3., 60.); }',
+      fragmentShader: 'uniform sampler2D uMap; varying float vA; void main(){ float a = texture2D(uMap, gl_PointCoord).a; float core = smoothstep(.25, .5, a); gl_FragColor = vec4(mix(vec3(1.5, .03, .62), vec3(2.6, .7, 1.7), smoothstep(.75, 1., a)), max(core * .95, a * .8) * vA); }',
+    }));
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 4;
+    scene.add(this.points);
+  }
+
+  update(time, way, valley) {
+    this.points.visible = Boolean(way);
+    if (!way) return;
+    const { position, aOn } = this.points.geometry.attributes;
+    const { points } = way;
+    const gap = 6.5;
+    const flow = (time * 3) % gap; // metres a second, slower than any sleigh
+    let [k, done] = [0, 0];
+    for (let i = 0; i < this.count; i++) {
+      const at = 7 + i * gap + flow;
+      let len = 0;
+      while (k < points.length - 1 && done + (len = Math.hypot(points[k + 1].x - points[k].x, points[k + 1].z - points[k].z)) < at) { done += len; k++; }
+      if (k >= points.length - 1) { aOn.setX(i, 0); continue; }
+      const t = (at - done) / len;
+      const [x, z] = [points[k].x + (points[k + 1].x - points[k].x) * t, points[k].z + (points[k + 1].z - points[k].z) * t];
+      position.setXYZ(i, x, valley.heightAt(x, z) + 0.75 + Math.sin(time * 1.3 + i) * 0.12, z);
+      aOn.setX(i, Math.min(1, (i * gap + flow) / 5) * Math.min(1, ((this.count - i) * gap - flow) / 20));
+    }
+    position.needsUpdate = aOn.needsUpdate = true;
+  }
+}
+
 const CONFETTI = [[2.6, 1.6, 0.4], [2.3, 0.25, 0.3], [0.35, 1.7, 0.7], [0.45, 0.8, 2.4], [2.3, 2.2, 2.1]];
 
 /** Presents on the trail, and the snowballs that come out of them. */
 export class Presents {
   constructor(scene, map) {
     const material = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.5, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.42 });
-    this.meshes = Object.fromEntries([['turbo', 0], ['rush', 2], ['snowball', 4]].map(([kind, picture]) => [kind, new THREE.InstancedMesh(giftGeometry(picture, kind === 'snowball' ? 1.9 : 1.5), material, 18)]));
+    const gold = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.25, metalness: 0.4, color: '#ffd24a', emissive: '#ffae1a', emissiveIntensity: 0.55 });
+    gold.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vec3(1., .72, .16) * (.35 + 1.6 * dot(diffuseColor.rgb, vec3(.33)));'); };
+    this.meshes = Object.fromEntries([['turbo', 0], ['rush', 2], ['snowball', 4], ['gold', 0]].map(([kind, picture]) => [kind, new THREE.InstancedMesh(giftGeometry(picture, kind === 'snowball' ? 1.9 : 1.5), kind === 'gold' ? gold : material, 50)]));
     this.balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.38, 12, 9), new THREE.MeshStandardMaterial({ color: '#f4f8ff', emissive: '#8fa8dc', emissiveIntensity: 0.5, roughness: 0.9 }), 12);
     for (const m of [...Object.values(this.meshes), this.balls]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); }
     this.object = new THREE.Object3D();
@@ -219,7 +261,7 @@ export class Presents {
 
   update(time, game, spray) {
     const { object } = this;
-    const count = { turbo: 0, rush: 0, snowball: 0 };
+    const count = { turbo: 0, rush: 0, snowball: 0, gold: 0 };
     object.scale.setScalar(1);
     for (const g of game.gifts?.list ?? []) {
       if (g.wait > 0) continue;
@@ -303,6 +345,20 @@ export function markTrail(scene, valley, sprite) {
     spots.push(new THREE.Matrix4().makeRotationY(p.h).setPosition(p.x, y - 0.2, p.z));
     bulbs.push({ x: p.x, y: y + 1.95, z: p.z, color: side > 0 ? '#ff7a4a' : '#ffd070' });
   }
+  // Side paths have blue lamps, shortcuts green ones, in turn left and right.
+  for (const { kind, points, step } of valley.paths) {
+    const every = Math.round(17 / step);
+    for (let i = Math.round(16 / step), n = 0; i < points.length - 2; i += every, n++) {
+      const [p, q] = [points[i], points[i + 1]];
+      const h = Math.atan2(q.x - p.x, q.z - p.z);
+      const d = (n % 2 ? 1 : -1) * (PATH_HALF + 0.7);
+      const [x, z] = [p.x + Math.cos(h) * d, p.z - Math.sin(h) * d];
+      if (valley.nearest(x, z).away < TRAIL_HALF + 2) continue;
+      const y = valley.heightAt(x, z);
+      spots.push(new THREE.Matrix4().makeScale(0.8, 0.72, 0.8).setPosition(x, y - 0.15, z));
+      bulbs.push({ x, y: y + 1.4, z, color: kind === 'cut' ? '#38f05a' : '#2f9dff' });
+    }
+  }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 });
   // A little light of their own, so the red and white stay readable at night.
   material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * .30;'); };
@@ -332,7 +388,7 @@ export function markTrail(scene, valley, sprite) {
       bulbs.push({ x: v.x, y: v.y, z: v.z, color: k % 2 ? '#ffd070' : '#ff6a50' });
     }
   }
-  const lights = lamps(bulbs, sprite, 0.62);
+  const lights = lamps(bulbs, sprite, 0.7);
   lights.uniforms.uHome.value = 1;
   scene.add(lights);
   return lights;

@@ -60,24 +60,36 @@ function photoGeometry(data, at = [0, 0, 0]) {
 
 // Joints in metres: height and z of shoulder and knee, of hip and hock.
 const LEGS = /* glsl */ `
-  // Slow: a trot, diagonal legs together. Fast: a gallop, hind legs close together, then the fore legs,
-  // then a moment in the air. Legs lift quickly and push longer.
-  float trot = aGait.x + aLeg.z; float left_ = step(0., position.x);
-  float run = aGait.x + (aLeg.w < 1.5 ? 3.35 + .75 * left_ : .55 * left_); run += .38 * sin(run);
-  float swing = mix(sin(trot) * .50, sin(run) * (aLeg.w < 1.5 ? .66 : .60), aGait.z) * aGait.y;
-  float bend = mix(max(0., cos(trot)), pow(max(0., cos(run)), .8), aGait.z) * aGait.y;
-  bool fore = aLeg.w < 1.5; bool leg = aLeg.w > .5 && aLeg.w < 2.5;
+  float left_ = step(0., position.x); bool fore = aLeg.w < 1.5; bool leg = aLeg.w > .5 && aLeg.w < 2.5;
+  // Slow: a trot, diagonal legs together. Fast: a gallop. Between them the beats shift, which gives a canter.
+  float g = aGait.z; float cyc = aGait.x / 6.2831853; float duty = mix(.46, .28, g); float reach = mix(.62, 1., g);
   if (leg) {
+    // The foot stands for 28 % of the stride in the gallop, 46 % in the trot, and is pulled back evenly; then it folds and is carried forward.
+    float p = fract(cyc - (fore ? mix(.5 * left_, .40 + .12 * left_, g) : mix(.5 - .5 * left_, .11 * left_, g))); float q = clamp((p - duty) / (1. - duty), 0., 1.);
+    float A = (fore ? .60 : .66) * reach, B = (fore ? .66 : .58) * reach;
+    float up = p < duty ? mix(A, -B, p / duty) : mix(-B, A, smoothstep(0., .86, q)) + .10 * sin(q * 3.14159) ;
+    float lift = p < duty ? 0. : pow(sin(3.14159 * pow(q, .72)), 1.3);
+    float give = p < duty ? sin(p / duty * 3.14159) : 0.;
+    // Pastern: gives way under the weight, hangs down while the leg is carried.
+    float low = smoothstep(.20, .08, position.y); vec2 fet = vec2(.13, fore ? .27 : -.85);
+    float f = (lift * .95 - give * .45) * low * aGait.y; float c = cos(f), s = sin(f); vec2 k = transformed.yz - fet;
+    transformed.yz = fet + vec2(c * k.x - s * k.y, s * k.x + c * k.y);
     vec2 knee = fore ? vec2(.343, .246) : vec2(.519, -.822); vec2 hip = fore ? vec2(.735, .257) : vec2(.897, -.649);
-    float a = bend * (fore ? 1.35 : -.75) * aLeg.y; float c = cos(a), s = sin(a);
-    vec2 k = transformed.yz - knee; transformed.yz = knee + vec2(c * k.x - s * k.y, s * k.x + c * k.y);
-    a = (swing + (fore ? .12 : .30) * bend) * aLeg.x; c = cos(a); s = sin(a);
+    float a = (lift * (fore ? 1.75 : -1.05) + (fore ? 0. : -.22) * give) * aLeg.y * aGait.y; c = cos(a); s = sin(a);
+    k = transformed.yz - knee; transformed.yz = knee + vec2(c * k.x - s * k.y, s * k.x + c * k.y);
+    a = (up + lift * (fore ? .42 : .55)) * aLeg.x * aGait.y; c = cos(a); s = sin(a);
     k = transformed.yz - hip; transformed.yz = hip + vec2(c * k.x + s * k.y, -s * k.x + c * k.y);
-  } else { float head = smoothstep(.55, 1.05, position.z); transformed.y += sin(aGait.x * 2. + .8) * .045 * aGait.y * head; transformed.z += sin(aGait.x * 2.) * .02 * aGait.y * head; }
-  // In the gallop the body rocks: shoulders up while the hind legs push, then down over the fore legs.
-  float rock = sin(aGait.x + .9) * .075 * aGait.y * aGait.z; float c0 = cos(rock), s0 = sin(rock);
-  vec2 b0 = transformed.yz - vec2(1.05, 0.); transformed.yz = vec2(1.05, 0.) + vec2(c0 * b0.x + s0 * b0.y, -s0 * b0.x + c0 * b0.y);
-  transformed.y += mix(abs(sin(aGait.x)) * .06, (.5 + .5 * sin(aGait.x + 2.4)) * .10, aGait.z) * aGait.y;`;
+    transformed.z += up * .09 * aLeg.x * aGait.y; // the shoulder blade and the thigh slide along the body
+  }
+  // The back bends: round while the hind legs reach forward, stretched while they push.
+  float round_ = cos((cyc - .02) * 6.2831853);
+  float rear = smoothstep(.05, -.55, position.z) * .17 * round_ * aGait.y * g; float c1 = cos(rear), s1 = sin(rear);
+  vec2 r0 = transformed.yz - vec2(1.12, -.1); transformed.yz = vec2(1.12, -.1) + vec2(c1 * r0.x + s1 * r0.y, -s1 * r0.x + c1 * r0.y);
+  float neck = smoothstep(.45, .85, position.z) * (.10 * sin((cyc - .30) * 6.2831853) - .10) * aGait.y * g; if (leg) neck = 0.; c1 = cos(neck); s1 = sin(neck);
+  r0 = transformed.yz - vec2(1.2, .5); transformed.yz = vec2(1.2, .5) + vec2(c1 * r0.x + s1 * r0.y, -s1 * r0.x + c1 * r0.y);
+  float rock = .055 * sin((cyc - .10) * 6.2831853) * aGait.y * g; c1 = cos(rock); s1 = sin(rock);
+  r0 = transformed.yz - vec2(1.05, 0.); transformed.yz = vec2(1.05, 0.) + vec2(c1 * r0.x + s1 * r0.y, -s1 * r0.x + c1 * r0.y);
+  transformed.y += mix(.025 + .025 * cos(cyc * 12.566371), .05 + .055 * cos((cyc - .90) * 6.2831853), g) * aGait.y;`;
 
 /** kind: 'photo' for sleigh and driver, 'deer', 'gifts', 'cargo'. `gain` brings painted parts to the brightness of the paint. */
 function material(kind, ghost, map = null, mask = null, gain = 1) {
@@ -170,7 +182,7 @@ export class Fleet {
       object.rotation.set(t.pitch, turn, 0);
       object.updateMatrix();
       this.deer.setMatrixAt(i * 2 + side, object.matrix);
-      gait.setXYZ(i * 2 + side, t.stride + side * 0.7, Math.min(1, pose.speed / 7) * (flying ? 0.55 : 0.95), gallop);
+      gait.setXYZ(i * 2 + side, t.stride + side * 0.45, Math.min(1, pose.speed / 7) * (flying ? 0.55 : 0.95), gallop);
     }
   }
 

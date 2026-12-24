@@ -4,7 +4,7 @@ const KEYS = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake',
   Space: 'drift', KeyE: 'boost', Enter: 'boost',
 };
-const ONCE = { KeyR: 'reset', KeyM: 'mute', KeyP: 'pause', Escape: 'pause', KeyF: 'full' };
+const ONCE = { KeyR: 'reset', KeyM: 'mute', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyN: 'map' };
 
 export class Input {
   constructor(buttons, onAction, isPlaying) {

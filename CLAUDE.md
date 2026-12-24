@@ -20,6 +20,8 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 - `tools/make-scenery.py` cuts village, stalls, presents, mountains and trees; `src/render/buildings.js` folds the fronts into buildings, in pixels of the picture at 2576 wide.
 - Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh; the host also drives the empty places and decides who is out (`src/sim/netrace.js`). A new message type needs a line in both. The field on the grid comes from the seed.
 - The sky picture is a level strip of the Milky Way (`tools/make-snow.py`), laid four times round, mirrored.
+- `valley.paths`: side paths (loops from the trail and back) and shortcuts, made in `valley.js` from `LOOPS` and `CUTS`. `src/sim/network.js` finds the way, `src/sim/missions.js` holds the daily tasks.
+- Map (`src/ui/map.js`): white trail, blue paths, green dashed shortcuts, pink way; only stars are yellow.
 - No flashing light: use `rhythm()` from `src/render/rhythm.js`. Single flashes may only fade.
 - Presents and snowballs: `src/sim/gifts.js`; online every hit is computed by the one who owns the sleigh.
 

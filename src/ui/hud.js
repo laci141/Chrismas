@@ -2,97 +2,28 @@
 
 import { formatTime } from '../core/math.js';
 import { CARRY, STARS } from '../sim/hunt.js';
-import { HALF, RIM } from '../sim/valley.js';
+import { ValleyMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
 const clock = (s) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-const COLORS = ['#ff5562', '#4fc07d', '#6f9bff', '#e6eaf2', '#f0a050', '#b083e8', '#f0d36a', '#4fc9d2'];
 
 export { clock, nth };
 
 export class Hud {
   constructor(valley) {
     this.valley = valley;
-    this.map = $('map');
+    this.map = new ValleyMap(valley, $('map'), $('bigmap'));
     this.last = {};
-    this.#drawBase();
   }
 
   /** Writes only what changed; touching the page every frame costs time. */
   #text(id, value) { if (this.last[id] !== value) { this.last[id] = value; $(id).textContent = value; } }
 
-  #drawBase() {
-    const size = 280;
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const x = c.getContext('2d');
-    const at = (px, pz) => [size / 2 - (px / RIM) * size * 0.47, size / 2 - (pz / RIM) * size * 0.47];
-    this.at = at;
-    x.fillStyle = 'rgba(190,210,255,.10)';
-    x.beginPath();
-    x.arc(size / 2, size / 2, size * 0.47, 0, 7);
-    x.fill();
-    x.fillStyle = 'rgba(120,170,150,.5)';
-    for (const t of this.valley.trees) { const [a, b] = at(t.x, t.z); x.fillRect(a - 1, b - 1, 2, 2); }
-    x.beginPath();
-    for (let s = 0; s <= this.valley.length; s += 8) { const p = this.valley.trail(s); x.lineTo(...at(p.x, p.z)); }
-    x.closePath();
-    x.lineWidth = 6;
-    x.strokeStyle = 'rgba(235,242,255,.65)';
-    x.stroke();
-    this.base = c;
-  }
-
-  #drawMap(game, home) {
-    const x = this.map.getContext('2d');
-    x.clearRect(0, 0, 280, 280);
-    x.drawImage(this.base, 0, 0);
-    this.valley.houses.forEach((h, i) => { const [a, b] = this.at(h.x, h.z); x.fillStyle = i < home ? '#ffb95a' : '#58627e'; x.fillRect(a - 4, b - 4, 8, 8); });
-    for (const s of game.stars ?? []) {
-      if (s.state !== 'fallen') continue;
-      const [a, b] = this.at(s.x, s.z);
-      x.fillStyle = '#ffd35c';
-      x.beginPath();
-      for (let k = 0; k < 10; k++) { const r = k % 2 ? 4 : 10; x.lineTo(a + Math.sin(k * Math.PI / 5) * r, b - Math.cos(k * Math.PI / 5) * r); }
-      x.fill();
-    }
-    if (game.kind === 'race') {
-      const p = this.valley.trail(game.nextGate);
-      const [a, b] = this.at(p.x, p.z);
-      x.strokeStyle = '#ff6a50';
-      x.lineWidth = 4;
-      x.beginPath();
-      x.arc(a, b, 9, 0, 7);
-      x.stroke();
-    }
-    for (const r of [...(game.racers ?? [])].reverse()) {
-      if (r.out || r.id === 0) continue;
-      const [a, b] = this.at(r.sleigh.x, r.sleigh.z);
-      x.fillStyle = COLORS[r.seat ?? r.id];
-      x.beginPath();
-      x.arc(a, b, 6, 0, 7);
-      x.fill();
-    }
-    const p = game.player;
-    x.save();
-    x.translate(...this.at(p.x, p.z));
-    x.rotate(-p.h);
-    x.fillStyle = '#ff4757';
-    x.strokeStyle = '#fff';
-    x.lineWidth = 3;
-    x.beginPath();
-    x.moveTo(0, -13); x.lineTo(9, 10); x.lineTo(0, 5); x.lineTo(-9, 10);
-    x.closePath();
-    x.fill();
-    x.stroke();
-    x.restore();
-  }
-
-  update(game, home, yaw) {
+  update(game, home, yaw, way) {
     const p = game.player;
     this.frame = (this.frame ?? 0) + 1;
-    if (this.frame % 3 === 0) this.#drawMap(game, home);
+    if (this.frame % 3 === 0) this.map.drawSmall(game, home, way);
     if (this.last.kind !== game.kind) { this.last.kind = game.kind; document.body.dataset.kind = game.kind; }
     this.#text('speed', String(Math.round(Math.abs(p.speed) * 3.6)));
     const tank = Math.round(p.tank * 100);
@@ -106,13 +37,14 @@ export class Hud {
       this.#text('label', 'stars home');
       this.#text('time', game.limit ? clock(game.limit - game.time) : formatTime(game.time).slice(0, -2));
       this.#text('extra', carried ? `On board: ${carried} of ${CARRY}` : 'Sleigh is empty');
-      const open = game.stars.filter((s) => s.state === 'fallen');
-      const near = open.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-      const goHome = carried === CARRY || (carried && !open.length) || (carried && game.limit && game.limit - game.time < 25);
-      const goal = goHome || !near ? { x: 0, z: 0 } : near;
-      const way = Math.atan2(goal.x - p.x, goal.z - p.z) - yaw;
-      $('arrow').style.transform = `rotate(${(-way * 180) / Math.PI}deg)`;
-      this.#text('where', `${goHome || !near ? 'Village tree' : 'Nearest star'}, ${Math.round(Math.hypot(goal.x - p.x, goal.z - p.z))} m`);
+      if (way) {
+        // The arrow follows the way, not the straight line.
+        const { goal, points } = way;
+        const next = points.find((q) => Math.hypot(q.x - p.x, q.z - p.z) > 16) ?? goal;
+        const turn = Math.atan2(next.x - p.x, next.z - p.z) - yaw;
+        $('arrow').style.transform = `rotate(${(-turn * 180) / Math.PI}deg)`;
+        this.#text('where', `${goal.state ? 'Nearest star' : 'Village tree'}, ${Math.round(Math.hypot(goal.x - p.x, goal.z - p.z))} m`);
+      }
     } else if (game.kind === 'race') {
       const order = game.order;
       this.#text('big', nth(Math.max(1, game.place)));
@@ -138,6 +70,16 @@ export class Hud {
     const box = $('toast');
     box.textContent = text;
     box.dataset.tone = tone;
+    box.classList.remove('show');
+    void box.offsetWidth;
+    box.classList.add('show');
+  }
+
+  /** A finished task stays a little longer than other notes. */
+  task(text, paint) {
+    const box = $('task-note');
+    box.querySelector('b').textContent = `Task done: ${text}`;
+    box.querySelector('span').textContent = paint ? `New sleigh colour: ${paint.name}` : '';
     box.classList.remove('show');
     void box.offsetWidth;
     box.classList.add('show');

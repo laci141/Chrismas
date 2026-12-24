@@ -15,21 +15,17 @@ export const CRASH = 11; // m/s into something solid
 /** Same day, same sky for everybody: 20261224 for 24 December 2026. */
 export const daySeed = (date = new Date()) => date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
 
+/** Every star lies on a side path of its own; which ones, and where on them, changes with the day. */
 export function scatterStars(valley, seed) {
   const rng = createRng(seed);
-  const turn = rng() * Math.PI * 2;
+  const paths = valley.paths.filter((p) => p.kind === 'side');
   const stars = [];
-  for (let i = 0; i < STARS; i++) {
-    for (let tries = 0; ; tries++) {
-      const a = turn + ((i + rng() * 0.8) / STARS) * Math.PI * 2;
-      const r = (i % 3 === 0 ? 120 : i % 3 === 1 ? 205 : 290) + rng() * 75;
-      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-      const steep = Math.hypot(...valley.slopeAt(x, z));
-      if (tries < 400 && (steep > 0.42 || !valley.free(x, z, 4.5) || stars.some((s) => Math.hypot(s.x - x, s.z - z) < 48))) continue;
-      stars.push({ id: i, x, z, y: valley.heightAt(x, z), state: 'fallen' });
-      break;
-    }
-  }
+  const spots = paths.map((p) => [p, 0.42 + rng() * 0.16]);
+  // Where there are fewer paths than stars, long ones carry two.
+  const long = [...paths].sort((a, b) => b.points.length - a.points.length);
+  while (spots.length < STARS) spots.push([long[spots.length - paths.length], 0.2]);
+  while (spots.length > STARS) spots.splice(Math.floor(rng() * spots.length), 1);
+  spots.forEach(([{ points }, t], id) => { const { x, z } = points[Math.round((points.length - 1) * t)]; stars.push({ id, x, z, y: valley.heightAt(x, z), state: 'fallen' }); });
   return stars;
 }
 
@@ -60,7 +56,7 @@ export class Hunt {
     this.medals = { gold: par / 15.5, silver: par / 12, bronze: par / 8 };
     this.player = new Sleigh(valley).place(0, -35, Math.PI);
     this.sleighs = [this.player];
-    this.gifts = new Gifts(valley, { seed, kinds: ['turbo', 'rush'] });
+    this.gifts = new Gifts(valley, { seed, kinds: ['turbo', 'rush'], paths: true });
     this.time = 0;
     this.home = 0;
     this.done = false;

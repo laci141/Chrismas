@@ -39,7 +39,7 @@ test('the same day gives the same stars, another day others', () => {
 
 test('a sleigh reaches its top speed and boost adds to it', () => {
   const s = new Sleigh(valley).place(0, 30, 0);
-  const flat = { ...s.valley, heightAt: () => 0, slopeAt: () => [0, 0], nearest: () => ({ away: 0 }), around: () => {} };
+  const flat = { ...s.valley, heightAt: () => 0, slopeAt: () => [0, 0], offTrail: () => 0, around: () => {} };
   s.valley = flat;
   let top = 0;
   for (let t = 0; t < 12; t += DT) { s.step(DT, { steer: 0, gas: 1 }); s.x = s.z = 0; top = Math.max(top, s.speed); }
@@ -51,7 +51,7 @@ test('a sleigh reaches its top speed and boost adds to it', () => {
 
 test('holding a drift gives a push when it is released', () => {
   const s = new Sleigh(valley).place(0, 30, 0);
-  s.valley = { heightAt: () => 0, slopeAt: () => [0, 0], nearest: () => ({ away: 0 }), around: () => {} };
+  s.valley = { heightAt: () => 0, slopeAt: () => [0, 0], offTrail: () => 0, around: () => {} };
   s.vz = 20;
   for (let t = 0; t < 1.6; t += DT) { s.step(DT, { steer: 1, gas: 1, drift: true }); s.x = s.z = 0; }
   assert.ok(Math.abs(s.slip) > 2, `slides ${s.slip}`);

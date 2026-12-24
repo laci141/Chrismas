@@ -7,6 +7,9 @@
 - The game: Christmas Eve (collect stars for three minutes, then race with the place and boost they earned), a daily star hunt with medals, a knockout race with eight sleighs, and a ghost lap.
 - Snowy valley with the Milky Way that comes back star by star, northern lights, a village with twelve houses, market stalls and a big tree, trees, boulders, sleighs with galloping reindeer, tracks and spray in the snow.
 - Reindeer, sleigh and driver as 3D models made from photographs by `tools/build-models.py`: legs with moving joints, coats and sleighs in eight colours, shining lanterns, presents on board.
+- Side paths to the stars and shortcuts to the village, with blue and green lamps, and pink lights that lead to the next star.
+- A clearer map in the corner with distances, and a large one of the whole valley (`N`).
+- Three tasks a day, a hidden golden present, and eight sleigh colours to open.
 - Presents on the trail that burst into confetti: full boost, three seconds of speed, or a snowball that slows the sleigh in front, also online.
 - Online knockout race for up to eight friends: a room with a four-letter code or a link, computer drivers on the free places, names over the sleighs, and a new host when the first one leaves.
 - Village church, log cabins, farmhouses, a bakery and three market stalls built from photographs, a decorated tree with presents under it, spruces, and an alpine range on the horizon, cut by `tools/make-scenery.py`.
@@ -19,7 +22,8 @@
 ### Changed
 
 - The Milky Way runs level over the mountains in every direction and stays sharp at speed.
-- Reindeer trot when slow and gallop when fast, with a rocking body and a steady stride.
+- Reindeer trot when slow and gallop when fast: feet that stand and pull, folding legs and a back that bends.
+- Stars lie on side paths instead of anywhere in the wood.
 - Beams of the stars and all Christmas lamps rise slowly, shine for 6 seconds and rest; nothing flashes.
 
 ### Fixed

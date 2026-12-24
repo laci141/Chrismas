@@ -15,6 +15,8 @@ Plain ES modules and three.js 0.180, no build step. Online rooms run on a small 
 | **Race with friends** | The knockout race online: open a room, send the code, up to eight people. Computer drivers take the free places. |
 | **Ghost lap** | One lap against your own best drive. |
 
+Every star lies on a side path that leads back to the trail; pink lights show the way. Three tasks a day, one of them a hidden golden present, open new sleigh colours.
+
 A sleigh carries four stars. Every star on board makes it heavier and looser, and a hard crash throws one off.
 
 ## Presents
@@ -37,6 +39,7 @@ Nothing in the game flashes: lamps rise in 1.5 s, shine for 6 s, fade in 1.5 s a
 | Drift, let go for a push | hold `Space` |
 | Boost | `E` or `Enter` |
 | Back to the trail | `R` |
+| Large map | `N`, or tap the small map |
 | Pause, mute, full screen | `Esc` or `P`, `M`, `F` |
 
 Phones get buttons; the sleigh drives by itself there.

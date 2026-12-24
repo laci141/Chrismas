@@ -9,9 +9,13 @@ export const HALF = ((N - 1) * CELL) / 2;
 export const VILLAGE = 74; // radius of the flat village ground
 export const RIM = 424; // where the valley ends
 export const TRAIL_HALF = 8; // half width of the groomed trail
+export const PATH_HALF = 4.6; // half width of side paths and shortcuts
 export const DROP = 13; // radius around the village tree where stars are handed over
 
 const CORNERS = [[-60, -116], [60, -120], [168, -172], [262, -120], [252, 0], [312, 95], [245, 200], [122, 168], [36, 232], [-70, 300], [-188, 236], [-172, 122], [-255, 45], [-300, -80], [-206, -168]];
+// Side paths leave the trail and come back to it: share of the lap, and how far out (+ left) they lead.
+const LOOPS = [[0.035, -74], [0.105, 62], [0.17, -58], [0.245, 88], [0.315, -66], [0.385, 72], [0.45, -78], [0.515, -92], [0.585, 70], [0.655, -72], [0.725, 80], [0.79, -64], [0.865, -84], [0.935, 60]];
+const CUTS = [0.03, 0.27, 0.52, 0.77]; // share of the lap where shortcuts to the village begin
 const DS = 3;
 const JUMPS = [0.2, 0.46, 0.79]; // share of the lap where a kicker stands
 
@@ -33,6 +37,7 @@ export class Valley {
     this.seed = seed;
     this.#layTrail();
     this.#raise();
+    this.#layPaths();
     this.cells = new Map();
     this.solids = [];
     this.#build();
@@ -124,6 +129,73 @@ export class Valley {
     }
   }
 
+  /** Side paths and shortcuts, smoothed into the ground that is already there. */
+  #layPaths() {
+    this.paths = [];
+    const add = (kind, points) => { const step = Math.hypot(points[1].x - points[0].x, points[1].z - points[0].z); this.paths.push({ kind, points, step }); };
+    for (const [share, want] of LOOPS) {
+      const s = share * this.length;
+      // Shorter where the full way would run into the village, over the rim, into the trail or another path.
+      let best = null;
+      for (const sign of [1, -1]) for (let k = 1; k > 0.4; k -= 0.1) {
+        const out = want * k * sign;
+        const span = 34 + Math.abs(out) * 0.62;
+        const points = [];
+        const count = Math.round((span * 2 + Math.abs(out) * 1.3) / 2.5);
+        const tip = this.trail(s);
+        for (let i = 0; i <= count; i++) {
+          const t = i / count;
+          const p = this.trail(s - span + 2 * span * t);
+          const bump = Math.sin(Math.PI * t) ** 2 * out;
+          points.push({ x: p.x + Math.cos(tip.h) * bump, z: p.z - Math.sin(tip.h) * bump });
+        }
+        const inner = points.filter((_, i) => i > count * 0.28 && i < count * 0.72);
+        const ok = inner.every((p) => { const r = Math.hypot(p.x, p.z); return r > VILLAGE + 12 && r < RIM - 34 && this.nearest(p.x, p.z).away > TRAIL_HALF + 9; })
+          && this.paths.every((o) => inner.every((p) => o.points.every((q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 > 190)));
+        if (ok && (!best || Math.abs(out) > best.out)) best = { out: Math.abs(out), points };
+      }
+      if (best) add('side', best.points);
+    }
+    for (const share of CUTS) {
+      // Straight to a gap between two houses, then on towards the tree.
+      const p = this.trail(share * this.length);
+      const gap = Math.round(Math.atan2(p.x, p.z) / (Math.PI / 6)) * (Math.PI / 6);
+      const g = { x: Math.sin(gap) * 62, z: Math.cos(gap) * 62 };
+      const count = Math.round(Math.hypot(p.x - g.x, p.z - g.z) / 2.5);
+      add('cut', Array.from({ length: count + 1 }, (_, i) => ({ x: lerp(p.x, g.x, i / count), z: lerp(p.z, g.z, i / count) })));
+    }
+    const before = this.ground.slice();
+    const near = new Float32Array(N * N).fill(1e9);
+    const level = new Float32Array(N * N);
+    for (const { points } of this.paths) {
+      const raw = points.map((p) => this.heightAt(p.x, p.z));
+      const y = raw.map((_, i) => { let sum = 0; let n = 0; for (let k = -7; k <= 7; k++) if (raw[i + k] !== undefined) { sum += raw[i + k]; n++; } return sum / n; });
+      points.forEach((p, i) => {
+        for (let gz = Math.ceil((p.z - 14 + HALF) / CELL); gz <= (p.z + 14 + HALF) / CELL; gz++) for (let gx = Math.ceil((p.x - 14 + HALF) / CELL); gx <= (p.x + 14 + HALF) / CELL; gx++) {
+          const k = gz * N + gx;
+          const d = Math.hypot(gx * CELL - HALF - p.x, gz * CELL - HALF - p.z);
+          if (d < near[k]) { near[k] = d; level[k] = y[i]; }
+        }
+      });
+    }
+    for (let k = 0; k < near.length; k++) {
+      if (near[k] > 14) continue;
+      const [x, z] = [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF];
+      const share = (1 - smoothstep(PATH_HALF + 1, 14, near[k])) * smoothstep(TRAIL_HALF + 4, TRAIL_HALF + 14, this.nearest(x, z).away);
+      this.ground[k] = lerp(before[k], level[k], share);
+    }
+  }
+
+  /** Metres to the middle of the nearest side path or shortcut. */
+  pathAway(x, z) {
+    let best = 1e9;
+    for (const { points } of this.paths) for (const p of points) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; }
+    return Math.sqrt(best);
+  }
+
+  /** Distance from the middle of a prepared way, measured as if it were the trail. */
+  offTrail(x, z) { return Math.min(this.nearest(x, z).away, this.pathAway(x, z) + TRAIL_HALF - PATH_HALF); }
+
   /** Height of the ground, on exactly the same triangles as the drawn mesh. */
   heightAt(x, z) {
     const fx = clamp((x + HALF) / CELL, 0, N - 1.001);
@@ -214,7 +286,7 @@ export class Valley {
       const r = VILLAGE + 20 + Math.sqrt(rng()) * (RIM - 10 - VILLAGE);
       const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
       const size = 1 + rng() ** 2 * 2.6;
-      if (this.nearest(x, z).away < TRAIL_HALF + 6 + size || !this.free(x, z, size + 3)) continue;
+      if (this.nearest(x, z).away < TRAIL_HALF + 6 + size || this.pathAway(x, z) < PATH_HALF + 2.5 + size || !this.free(x, z, size + 3)) continue;
       this.rocks.push({ x, z, y: this.heightAt(x, z), size, turn: rng() * Math.PI * 2 });
       this.addSolid(x, z, size * 0.92);
     }
@@ -226,7 +298,7 @@ export class Valley {
       const wood = fbm2(x * 0.016 + 3, z * 0.016 + 8, 3);
       const near = this.nearest(x, z).away;
       const [sx, sz] = this.slopeAt(x, z);
-      if (near < TRAIL_HALF + 5 || Math.hypot(sx, sz) > 1 || wood < (near < 30 ? 0.36 : 0.47) || !this.free(x, z, 3.4)) continue;
+      if (near < TRAIL_HALF + 5 || this.pathAway(x, z) < PATH_HALF + 2.6 || Math.hypot(sx, sz) > 1 || wood < (near < 30 ? 0.36 : 0.47) || !this.free(x, z, 3.4)) continue;
       const pine = rng() < 0.2;
       const scale = 0.6 + rng() * 0.75;
       this.trees.push({ x, z, y: this.heightAt(x, z), scale, turn: rng() * Math.PI * 2, pine, tone: 0.86 + rng() * 0.2 });

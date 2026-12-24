@@ -39,31 +39,44 @@
     <button id="play-friends"><b>Race with friends</b><span>Online, up to eight</span></button>
     <button data-start="ghost"><b>Ghost lap</b><span id="best-ghost"></span></button>
     <div class="options">
+      <button id="set-paint"></button>
       <button id="set-level"></button>
       <button id="set-quality"></button>
       <button id="set-sound"></button>
     </div>
   </nav>
-  <p class="keys glass"><span><kbd>W A S D</kbd> or arrows drive</span><span><kbd>Space</kbd> hold to drift, let go for a push</span><span><kbd>E</kbd> boost</span><span><kbd>R</kbd> back to the trail</span><span><kbd>Esc</kbd> pause</span></p>
+  <p class="keys glass"><span><kbd>W A S D</kbd> or arrows drive</span><span><kbd>Space</kbd> hold to drift, let go for a push</span><span><kbd>E</kbd> boost</span><span><kbd>R</kbd> back to the trail</span><span><kbd>N</kbd> map</span><span><kbd>Esc</kbd> pause</span></p>
+  <section id="tonight" class="glass" aria-label="Tasks of the day">
+    <h2>Tasks for today</h2>
+    <ul id="tasks" class="tasks"></ul>
+    <p id="task-next"></p>
+  </section>
 </main>
 
 <div id="hud">
   <div id="names" aria-hidden="true"></div>
   <section id="stats" class="glass"><p><strong id="big"></strong> <span id="label"></span></p><p id="time"></p><p id="extra"></p></section>
   <section id="guide" class="glass"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z"/></svg><span id="where"></span></section>
-  <section id="mapbox" class="glass"><canvas id="map" width="280" height="280" aria-label="Map of the valley"></canvas></section>
+  <button id="mapbox" class="glass" aria-label="Open the large map"><canvas id="map" width="340" height="340"></canvas></button>
   <button id="pause" class="glass" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
   <section id="boost" class="glass" data-charge="0"><span><b id="speed">0</b> km/h</span><div class="track"><i id="tank"></i></div></section>
   <p id="toast" role="status"></p>
   <p id="count" aria-hidden="true"></p>
+  <p id="task-note" class="glass" role="status"><b></b><span></span></p>
   <div id="touch">
     <div class="pad left"><button data-hold="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button><button data-hold="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button></div>
     <div class="pad right"><button data-hold="brake">Brake</button><button data-hold="drift">Drift</button><button data-hold="boost" class="hot">Boost</button></div>
   </div>
 </div>
 
+<section id="bigbox" class="glass" aria-label="Large map">
+  <canvas id="bigmap" width="1290" height="1290"></canvas>
+  <ul><li class="k-trail">Main trail</li><li class="k-side">Path to a star</li><li class="k-cut">Shortcut</li><li class="k-guide">Your way</li><li class="k-star">Star</li><li>Press <kbd>N</kbd> or tap to close</li></ul>
+</section>
+
 <section id="paused" class="glass panel" aria-label="Pause">
   <h2>Pause</h2>
+  <ul id="pause-tasks" class="tasks"></ul>
   <button id="resume" class="main">Continue</button>
   <button id="restart">Start again</button>
   <button id="quit">Menu</button>

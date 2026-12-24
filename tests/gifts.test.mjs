@@ -34,7 +34,7 @@ test('red fills the tank, blue gives speed, a snowball slows and then leaves pea
   assert.ok(strike(s));
   assert.equal(s.push, 0);
   assert.ok(!strike(s), 'not twice in a row');
-  s.valley = { heightAt: () => 0, slopeAt: () => [0, 0], nearest: () => ({ away: 0 }), around: () => {} };
+  s.valley = { heightAt: () => 0, slopeAt: () => [0, 0], offTrail: () => 0, around: () => {} };
   s.vz = 27;
   for (let t = 0; t < 1; t += DT) { s.step(DT, { steer: 0, gas: 1 }); s.x = s.z = 0; }
   assert.ok(s.speed < 21, `still ${s.speed}`);

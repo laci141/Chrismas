@@ -5,19 +5,23 @@ import * as THREE from 'three';
 import { CELL, HALF, N } from '../sim/valley.js';
 import { NOISE_GLSL } from './glsl.js';
 
+/** Red: metres to the trail, green: metres to a side path or shortcut. */
 function trailMap(valley) {
   const size = 1024;
-  const near = new Float32Array(size * size).fill(15);
-  for (let s = 0; s < valley.length; s += 1.5) {
-    const p = valley.trail(s);
-    const [cx, cz] = [p.x + HALF, p.z + HALF];
+  const data = new Uint8Array(size * size * 2).fill(255);
+  const draw = (x0, z0, channel) => {
+    const [cx, cz] = [x0 + HALF, z0 + HALF];
     for (let z = Math.floor(cz - 15); z <= cz + 15; z++) for (let x = Math.floor(cx - 15); x <= cx + 15; x++) {
       if (x < 0 || z < 0 || x >= size || z >= size) continue;
-      const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
-      if (d < near[z * size + x]) near[z * size + x] = d;
+      const d = Math.round(Math.hypot(x + 0.5 - cx, z + 0.5 - cz) * 17);
+      const k = (z * size + x) * 2 + channel;
+      if (d < data[k]) data[k] = d;
     }
-  }
-  const map = new THREE.DataTexture(Uint8Array.from(near, (d) => Math.round(d * 17)), size, size, THREE.RedFormat);
+  };
+  for (let s = 0; s < valley.length; s += 1.5) { const p = valley.trail(s); draw(p.x, p.z, 0); }
+  for (const { points } of valley.paths) points.forEach((p, i) => { draw(p.x, p.z, 1); const q = points[i + 1]; if (q) draw((p.x + q.x) / 2, (p.z + q.z) / 2, 1); });
+  const map = new THREE.DataTexture(data, size, size, THREE.RGFormat);
+  map.unpackAlignment = 1;
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   return map;
@@ -48,10 +52,13 @@ export function buildGround(scene, valley, cliff, lamps) {
         ${NOISE_GLSL}`)
       .replace('#include <map_fragment>', `
         vec3 wn = normalize(vN); float far = length(cameraPosition - vW);
-        float trail = 1. - smoothstep(7.2, 8.6, texture2D(uTrail, (vW.xz + 512.) / 1024.).r * 15.);
+        vec2 ways = texture2D(uTrail, (vW.xz + 512.) / 1024.).rg * 15.;
+        float side = 1. - smoothstep(3.9, 5.0, ways.g); float trail = max(1. - smoothstep(7.2, 8.6, ways.r), side);
         float drift = vnoise(vW.xz * .05) * .6 + vnoise(vW.xz * .21) * .4;
         vec3 snow = mix(vec3(.70, .77, .92), vec3(.93, .95, 1.), drift);
         snow = mix(snow, vec3(.66, .73, .88) * (.94 + .12 * vnoise(vW.xz * vec2(1.7, 1.7))), trail * .85);
+        // Two worn tracks and a low bank of snow show the side paths.
+        snow *= 1. - .16 * side * smoothstep(.75, .35, abs(ways.g - 1.1)); snow += .10 * smoothstep(1.1, .0, abs(ways.g - 5.3)) * (1. - smoothstep(8.6, 7.2, ways.r));
         float rock = smoothstep(.74, .56, wn.y + (vnoise(vW.xz * .16) - .5) * .22) * (1. - trail);
         if (rock > .01) {
           vec3 w = pow(abs(wn), vec3(4.)); w /= w.x + w.y + w.z;

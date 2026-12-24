@@ -20,7 +20,7 @@ export class Sleigh {
   place(x, z, h) {
     Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, slow: 0, peace: 0 });
     this.y = this.valley.heightAt(x, z);
-    this.away = this.valley.nearest(x, z).away;
+    this.away = this.valley.offTrail(x, z);
     this.seen = 0;
     return this;
   }
@@ -32,7 +32,7 @@ export class Sleigh {
     this.hit = 0;
     this.landed = 0;
     this.released = 0;
-    if ((this.seen -= dt) <= 0) { this.away = valley.nearest(this.x, this.z).away; this.seen = 0.1; }
+    if ((this.seen -= dt) <= 0) { this.away = valley.offTrail(this.x, this.z); this.seen = 0.1; }
     const deep = saturate((this.away - TRAIL_HALF) / 5); // powder beside the trail
     const flat = Math.hypot(this.x, this.z) < 70 ? 0 : deep;
     const sin = Math.sin(this.h);

@@ -8,8 +8,10 @@ import { load, save } from './core/storage.js';
 import { loadAssets } from './render/assets.js';
 import { World } from './render/world.js';
 import { CARRY, daySeed, EVENING, Hunt, STARS } from './sim/hunt.js';
+import { Missions, PAINTS } from './sim/missions.js';
 import { NetRace } from './sim/netrace.js';
 import { headStart, Race } from './sim/race.js';
+import { Network } from './sim/network.js';
 import { REST } from './sim/sleigh.js';
 import { Valley } from './sim/valley.js';
 import { clock, Hud, nth } from './ui/hud.js';
@@ -18,7 +20,7 @@ import { Lobby, SEAT_COLORS } from './ui/lobby.js';
 const $ = (id) => document.getElementById(id);
 const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
 const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
-const settings = { level: 'keen', quality: 'auto', muted: false, name: '', ...load('settings', {}) };
+const settings = { level: 'keen', quality: 'auto', muted: false, name: '', paint: 'Red', ...load('settings', {}) };
 const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
 
 let screen = 'loading'; // loading, menu, play, pause, done
@@ -29,6 +31,10 @@ let aurora = true;
 let world;
 let hud;
 let input;
+let missions = new Missions(daySeed(), load('missions', null));
+let network;
+let way = null; // to the next star, or home
+let mapOpen = false;
 let lobby;
 let seats = []; // ids of the people in the online race, by seat
 let auto = false; // test player
@@ -62,6 +68,8 @@ function start(next, tank = {}) {
 
 /** The game that was just made begins. */
 function enter() {
+  openMap(false);
+  way = null;
   document.body.classList.remove('danger');
   world.paint(game.racers);
   world.snap(game.player);
@@ -69,6 +77,49 @@ function enter() {
   if (!aurora) world.aurora = 0;
   loop.paused = false;
   show('play');
+}
+
+/** The next star, or the village when the sleigh is full, the stars are gathered or time runs out. */
+function findWay() {
+  if (game?.kind !== 'hunt' || game.done) { way = null; return; }
+  const carried = game.carried.length;
+  const open = game.stars.filter((s) => s.state === 'fallen');
+  const goHome = carried === CARRY || !open.length || (carried && game.limit && game.limit - game.time < 25);
+  way = network.way(game.player, goHome ? [{ x: 0, z: 0 }] : open);
+}
+
+function openMap(on) {
+  if (mapOpen === on) return;
+  mapOpen = on;
+  document.body.classList.toggle('map', on);
+  if (screen === 'play' && mode !== 'net') loop.paused = on;
+  input?.clear();
+  if (on) hud.map.drawLarge(game, home, way);
+}
+
+function track(event) {
+  if (mode === 'net') return;
+  const finished = missions.hear(event, game);
+  for (const { text, paint } of finished) hud.task(text, paint);
+  if (finished.length || event.type !== 'drift') save('missions', missions.state);
+  if (finished.length) sound.event({ type: 'deliver' });
+}
+
+function fillTasks() {
+  if (missions.day !== daySeed()) missions = new Missions(daySeed(), missions.state);
+  for (const id of ['tasks', 'pause-tasks']) {
+    $(id).replaceChildren(...missions.rows.map((r) => {
+      const li = document.createElement('li');
+      li.classList.toggle('done', r.done);
+      const [a, b] = [document.createElement('span'), document.createElement('span')];
+      a.textContent = r.text;
+      b.textContent = r.done ? 'Done' : r.goal > 1 ? `${r.now} of ${r.goal}` : '';
+      li.append(a, b);
+      return li;
+    }));
+  }
+  const next = PAINTS.find((p) => p.need > missions.total);
+  $('task-next').textContent = next ? `${next.need - missions.total} more to open the ${next.name.toLowerCase()} sleigh` : 'All sleigh colours are open';
 }
 
 function startOnline(m) {
@@ -115,7 +166,9 @@ function showTable() {
 }
 
 function toMenu() {
+  openMap(false);
   mode = 'eve';
+  way = null;
   game = new Hunt(world.valley);
   world.paint();
   home = 12;
@@ -180,6 +233,8 @@ function finish(e) {
 
 function handle(e) {
   sound.event(e);
+  if (['deliver', 'gift', 'finish'].includes(e.type)) track(e);
+  if (['pick', 'deliver', 'spill', 'reset'].includes(e.type)) findWay();
   if (e.type === 'pick') hud.say(e.count === CARRY ? 'Sleigh is full. Off to the village tree!' : `Star on board, ${e.count} of ${CARRY}`, 'gold');
   else if (e.type === 'spill') { hud.say('A star fell off!', 'red'); }
   else if (e.type === 'deliver') {
@@ -192,7 +247,7 @@ function handle(e) {
   else if (e.type === 'out' && e.id !== 0) hud.say(`${e.name} is out, ${e.left} left`);
   else if (e.type === 'gift') {
     world.burst(e.gift);
-    if (e.mine) hud.say(e.gift.kind === 'turbo' ? 'Full boost!' : e.gift.kind === 'rush' ? 'Three seconds of speed!' : e.thrown ? 'Snowball on its way!' : 'Nobody in reach: some boost instead', 'gold');
+    if (e.mine) hud.say(e.gift.kind === 'gold' ? 'The golden present!' : e.gift.kind === 'turbo' ? 'Full boost!' : e.gift.kind === 'rush' ? 'Three seconds of speed!' : e.thrown ? 'Snowball on its way!' : 'Nobody in reach: some boost instead', 'gold');
   } else if (e.type === 'splat') {
     world.splat(e.racer.sleigh);
     if (e.mine) { world.shake = 0.7; hud.say('Hit by a snowball!', 'red'); }
@@ -202,6 +257,7 @@ function handle(e) {
   else if (e.type === 'finish') finish(e);
 }
 
+let wayAge = 0;
 const loop = new FixedLoop({
   step(dt) {
     if (screen === 'menu' || screen === 'room' || !game) return;
@@ -211,15 +267,19 @@ const loop = new FixedLoop({
     game.step(dt, wish);
     const p = game.player;
     if (p.landed) { p.landedNow = 1; if (p.landed > 0.4) world.shake = Math.max(world.shake, 0.45); }
-    if (p.released) { sound.event({ type: 'push' }); hud.say(p.released === 2 ? 'Perfect drift!' : 'Drift push'); }
+    if (p.landed > 0.25) track({ type: 'flight' });
+    if (p.released) {
+      track({ type: 'drift', level: p.released }); sound.event({ type: 'push' }); hud.say(p.released === 2 ? 'Perfect drift!' : 'Drift push'); }
     if (p.hit > 5) { world.shake = Math.min(1, p.hit / 14); sound.event({ type: 'hit' }); }
     if (game.events.length) for (const e of game.events.splice(0)) handle(e);
   },
   render(alpha, dt) {
     if (!game) return;
+    if (screen === 'play' && !mapOpen && (wayAge += dt) > 0.4) { wayAge = 0; findWay(); }
     const still = screen === 'pause' && mode !== 'net';
-    world.draw(game, still ? 1 : alpha, still ? 0 : dt, { screen: screen === 'room' ? 'menu' : screen, home, aurora });
-    if (screen === 'play') hud.update(game, home, world.yaw);
+    world.draw(game, still ? 1 : alpha, still ? 0 : dt, { screen: screen === 'room' ? 'menu' : screen, home, aurora, way });
+    if (screen === 'play') hud.update(game, home, world.yaw, way);
+    if (mapOpen && mode === 'net') hud.map.drawLarge(game, home, way);
     const p = game.player;
     sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play' });
     if (settings.quality === 'auto') watchSpeed(dt);
@@ -247,6 +307,11 @@ function fillMenu() {
   $('set-level').textContent = `Rivals: ${LEVELS[settings.level]}`;
   $('set-quality').textContent = `Graphics: ${QUALITY[settings.quality]}`;
   $('set-sound').textContent = `Sound: ${settings.muted ? 'off' : 'on'}`;
+  fillTasks();
+  const paint = missions.paints.find((p) => p.name === settings.paint) ?? PAINTS[0];
+  $('set-paint').textContent = `Sleigh: ${paint.name}`;
+  $('set-paint').disabled = missions.paints.length < 2;
+  if (world.color !== paint.color) { world.color = paint.color; world.paint(); }
   $('best-eve').textContent = records.eve === null ? 'Collect, then race' : `Best: ${records.eve} stars`;
   $('best-hunt').textContent = records.hunt.day === String(daySeed()) ? `Today: ${formatTime(records.hunt.time)}` : 'New places every day';
   $('best-race').textContent = records.race ? `Best: ${nth(records.race)} place` : 'Eight sleighs, three finish';
@@ -256,11 +321,13 @@ function fillMenu() {
 const turn = (key, list) => { const names = Object.keys(list); settings[key] = names[(names.indexOf(settings[key]) + 1) % names.length]; save('settings', settings); fillMenu(); };
 const mute = () => { settings.muted = !settings.muted; save('settings', settings); sound.wake(); sound.setMuted(settings.muted); fillMenu(); };
 const pause = () => {
-  if (screen === 'play' && !game.done) { loop.paused = mode !== 'net'; $('restart').hidden = mode === 'net'; show('pause'); } else if (screen === 'pause') { loop.paused = false; show('play'); }
+  if (mapOpen) { openMap(false); return; }
+  if (screen === 'play' && !game.done) { loop.paused = mode !== 'net'; $('restart').hidden = mode === 'net'; fillTasks(); show('pause'); } else if (screen === 'pause') { loop.paused = false; show('play'); }
 };
 
 function act(name) {
   if (name === 'mute') mute();
+  else if (name === 'map') { if (screen === 'play' && !game.done) openMap(!mapOpen); }
   else if (name === 'pause') pause();
   else if (name === 'reset' && screen === 'play' && !game.done && !(game.time < 0)) game.reset();
   else if (name === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
@@ -271,6 +338,7 @@ async function boot() {
     const assets = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; });
     await document.fonts?.load('700 58px "Grenze Gotisch"').catch(() => {});
     const valley = new Valley();
+    network = new Network(valley);
     world = new World($('view'), valley, assets);
     hud = new Hud(valley);
   } catch (error) {
@@ -284,6 +352,8 @@ async function boot() {
   $('set-level').onclick = () => turn('level', LEVELS);
   $('set-quality').onclick = () => { turn('quality', QUALITY); applyQuality(); };
   $('set-sound').onclick = mute;
+  $('set-paint').onclick = () => { const names = missions.paints.map((p) => p.name); settings.paint = names[(names.indexOf(settings.paint) + 1) % names.length]; save('settings', settings); fillMenu(); };
+  for (const id of ['mapbox', 'bigbox']) $(id).onclick = () => act('map');
   $('resume').onclick = $('pause').onclick = pause;
   $('restart').onclick = () => (mode === 'eve-race' ? lineUp(home) : start(mode));
   for (const id of ['quit', 'leave']) {
@@ -313,6 +383,6 @@ async function boot() {
 }
 
 // For the checks in tools/check.
-globalThis.STARFALL = { get game() { return game; }, get world() { return world; }, get screen() { return screen; }, get lobby() { return lobby; }, start, lineUp, toMenu, loop, set auto(v) { auto = v; }, set home(v) { home = v; } };
+globalThis.STARFALL = { get game() { return game; }, get world() { return world; }, get screen() { return screen; }, get lobby() { return lobby; }, get way() { return way; }, get missions() { return missions; }, act, start, lineUp, toMenu, loop, set auto(v) { auto = v; }, set home(v) { home = v; } };
 
 boot();

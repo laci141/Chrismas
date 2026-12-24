@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { clamp, damp, lerp, lerpAngle } from '../core/math.js';
-import { burst, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
+import { burst, Guide, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
 import { buildGround } from './ground.js';
 import { Pipeline } from './pipeline.js';
 import { placeRocks } from './rocks.js';
@@ -45,6 +45,7 @@ export class World {
     plantTrees(this.scene, valley.trees, pictures, this.clock);
     placeRocks(this.scene, valley.rocks, pictures.cliff);
     this.trailLights = markTrail(this.scene, valley, sprite);
+    this.color = COLORS[0];
     this.fleet = new Fleet(this.scene, 8, assets);
     this.paint();
     this.ghost = new Fleet(this.scene, 1, assets, true);
@@ -55,6 +56,7 @@ export class World {
     this.snow = new Snowfall(this.scene, sprite, 3200);
     this.stars = new Stars(this.scene, sprite);
     this.shards = new Shards(this.scene);
+    this.guide = new Guide(this.scene, sprite);
     this.presents = new Presents(this.scene, pictures.gifts);
     this.shownHome = 0;
     this.aurora = 0;
@@ -67,9 +69,15 @@ export class World {
     this.setQuality('high');
   }
 
-  /** Online everybody has the colour of their seat; alone the player drives the red sleigh. */
+  /** Online everybody has the colour of their seat; alone the player drives the chosen colour. */
   paint(racers) {
-    COLORS.forEach((_, i) => { const seat = racers?.[i]?.seat ?? i; this.fleet.tint(i, COLORS[seat], seat === 0); });
+    COLORS.forEach((_, i) => {
+      const seat = racers?.[i]?.seat;
+      if (seat !== undefined) { this.fleet.tint(i, COLORS[seat], seat === 0); return; }
+      // A rival who has the colour of the player gets the red sleigh.
+      const color = i === 0 ? this.color : COLORS[i] === this.color ? COLORS[0] : COLORS[i];
+      this.fleet.tint(i, color, color === COLORS[0]);
+    });
   }
 
   setQuality(id) {
@@ -98,7 +106,7 @@ export class World {
     this.tracks.clear();
   }
 
-  draw(game, alpha, dt, { screen, home, aurora }) {
+  draw(game, alpha, dt, { screen, home, aurora, way }) {
     const time = (this.clock.value += dt);
     this.shownHome = home < this.shownHome ? home : damp(this.shownHome, home, 0.9, dt);
     this.aurora = damp(this.aurora, aurora ? 1 : 0, 0.5, dt);
@@ -132,6 +140,7 @@ export class World {
     this.stars.update(time, dt, game.stars, me, this.spray);
     this.shards.update(time, game.shards);
     this.presents.update(time, game, this.spray);
+    this.guide.update(time, screen === 'play' || screen === 'pause' ? way : null, this.valley);
     this.spray.update(dt);
     this.snow.uniforms.uTime.value = time;
     this.trailLights.uniforms.uTime.value = time;
@@ -143,7 +152,7 @@ export class World {
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(62, 88, -54));
 
     const tall = this.renderer.domElement.height;
-    for (const u of [this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
+    for (const u of [this.guide.uniforms, this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
     if (this.quality === 'low') {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
