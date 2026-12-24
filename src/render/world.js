@@ -14,7 +14,8 @@ import { glowSprite, Village } from './village.js';
 const COLORS = ['#b8202c', '#2f7d4f', '#3a63b5', '#c9ced8', '#c4762a', '#6b3fa0', '#d3b04a', '#2b8b93'];
 
 export class World {
-  constructor(canvas, valley, pictures) {
+  constructor(canvas, valley, assets) {
+    const { pictures } = assets;
     this.valley = valley;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -44,9 +45,9 @@ export class World {
     plantTrees(this.scene, valley.trees, pictures, this.clock);
     placeRocks(this.scene, valley.rocks, pictures.cliff);
     this.trailLights = markTrail(this.scene, valley, sprite);
-    this.fleet = new Fleet(this.scene, 8);
-    COLORS.forEach((c, i) => this.fleet.tint(i, c));
-    this.ghost = new Fleet(this.scene, 1, true);
+    this.fleet = new Fleet(this.scene, 8, assets);
+    COLORS.forEach((c, i) => this.fleet.tint(i, c, i === 0));
+    this.ghost = new Fleet(this.scene, 1, assets, true);
     this.ghost.tint(0, '#9fc4ff');
     this.ghost.show(0);
     this.tracks = new Tracks(this.scene, 8);

@@ -6,6 +6,7 @@
 
 - The game: Christmas Eve (collect stars for three minutes, then race with the place and boost they earned), a daily star hunt with medals, a knockout race with eight sleighs, and a ghost lap.
 - Snowy valley with the Milky Way that comes back star by star, northern lights, a village with twelve houses, market stalls and a big tree, trees, boulders, sleighs with galloping reindeer, tracks and spray in the snow.
+- Reindeer, sleigh and driver as 3D models made from photographs by `tools/build-models.py`: legs with moving joints, coats and sleighs in eight colours, shining lanterns, presents on board.
 - Snowy versions of trees, houses, rock and mountains from Touge Night, wood and barrels from Ashfall, made by `tools/make-snow.py`.
 - Sleigh bells, wind, and two old carols on a music box, all made in code.
 - Glass panels and controls for keyboard and phone, three strengths of rivals, graphics levels that adapt by themselves.

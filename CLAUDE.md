@@ -15,6 +15,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 - `src/sim` knows nothing about the browser. `Hunt` and `Race` report what happened through `events`; `src/main.js` reads them.
 - `Valley.heightAt` uses exactly the triangles of the drawn ground. Change both together.
 - Anything solid goes in with `valley.addSolid`. Trees, rocks and stars keep away from it by themselves.
+- `tools/build-models.py` makes `reindeer`, `sleigh` and `driver` from `raw/`. The joints of the legs stand twice: in the script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
 - The sky picture must fade to black at its edges (`tools/make-snow.py` does it).
 
 ## Tests
@@ -25,4 +26,4 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 ## Next
 
 - Online race with friends (Cloudflare Durable Objects), to be discussed first.
-- Better pictures from `docs/image-prompts.md`: reindeer, sleigh and driver as models.
+- Better pictures from `docs/image-prompts.md`: decorated tree, market stalls, church and cabins, spruce, mountains, presents.

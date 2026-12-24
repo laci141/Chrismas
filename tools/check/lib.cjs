@@ -5,7 +5,7 @@ const { extname, join } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '../..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.json': 'application/json' };
 
 exports.open = async ({ size = '1280x720', touch = false, settings = {}, out = 'preview', scale = 1 } = {}) => {
   const [width, height] = size.split('x').map(Number);

@@ -205,10 +205,10 @@ function act(name) {
 
 async function boot() {
   try {
-    const pictures = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; });
+    const assets = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; });
     await document.fonts?.load('700 58px "Grenze Gotisch"').catch(() => {});
     const valley = new Valley();
-    world = new World($('view'), valley, pictures);
+    world = new World($('view'), valley, assets);
     hud = new Hud(valley);
   } catch (error) {
     console.error(error);
