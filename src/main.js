@@ -309,6 +309,16 @@ function handle(e) {
 
 const thumbs = (wish) => (input.touch && game.kind !== 'hunt' ? steady(game.player, game.racers[0].dist, wish) : wish);
 
+/** Says why nothing happens: no boost left, or a thumb that waits for the sleigh to start by itself. */
+let pressed = false;
+let waiting = 0;
+function explain(wish, p) {
+  if (wish.boost && !pressed && p.tank < 0.02) hud.say('Boost is empty. Crystals and presents fill it.');
+  pressed = wish.boost;
+  if (!input.touch || auto || game.done || waiting < 0) return;
+  if (wish.gas) waiting = -1; else if (!(game.time < 0) && (waiting += 1 / 120) > 2) { waiting = -1; hud.say('Hold Gas to drive'); }
+}
+
 let wayAge = 0;
 const loop = new FixedLoop({
   step(dt) {
@@ -318,6 +328,7 @@ const loop = new FixedLoop({
     if (game.done && game.player.speed < 0.5) wish.brake = 0;
     game.step(dt, wish);
     const p = game.player;
+    explain(wish, p);
     if (p.landed) { p.landedNow = 1; if (p.landed > 0.4) world.shake = Math.max(world.shake, 0.45); }
     if (p.landed > 0.25) track({ type: 'flight' });
     if (p.released) {

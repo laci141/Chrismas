@@ -68,11 +68,14 @@ const parts = {
     const { page } = g;
     await g.shot('phone-menu');
     await page.tap('[data-start=race]');
+    const cdp = await page.context().newCDPSession(page);
+    const pedal = await page.locator('[data-hold=gas]').boundingBox();
+    const gas = { x: pedal.x + 30, y: pedal.y + 30, id: 1 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas] });
     await page.waitForFunction(() => STARFALL.game.player.speed > 6, null, { timeout: 30000 });
     const box = await page.locator('[data-hold=left]').boundingBox();
-    const cdp = await page.context().newCDPSession(page);
     const a = await state(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 30, y: box.y + 30 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, { x: box.x + 30, y: box.y + 30, id: 0 }] });
     await page.waitForTimeout(600);
     const b = await state(page);
     assert.ok(Math.sin(b.h - a.h) > 0.03, 'left thumb turns left');

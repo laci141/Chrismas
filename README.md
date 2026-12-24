@@ -42,7 +42,7 @@ Nothing in the game flashes: lamps rise in 1.5 s, shine for 6 s, fade in 1.5 s a
 | Large map | `N`, or tap the small map |
 | Pause, mute, full screen | `Esc` or `P`, `M`, `F` |
 
-Phones get buttons; the sleigh drives by itself there. Slide the left thumb for gentle or sharp turns; it need not stay on the arrows. The menu can show the frames per second (`FPS`).
+Phones get buttons: hold `Gas` to drive, let go to stop; the thumb may slide from `Gas` to `Boost`. Slide the left thumb for gentle or sharp turns; it need not stay on the arrows. The menu can show the frames per second (`FPS`).
 
 ## Run it
 
