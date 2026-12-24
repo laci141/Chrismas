@@ -2,6 +2,7 @@
 // board makes the sleigh heavier and looser, and a hard crash throws one off.
 
 import { createRng } from '../core/math.js';
+import { Gifts, unwrap } from './gifts.js';
 import { headFor } from './pilot.js';
 import { Sleigh } from './sleigh.js';
 import { DROP } from './valley.js';
@@ -59,6 +60,7 @@ export class Hunt {
     this.medals = { gold: par / 15.5, silver: par / 12, bronze: par / 8 };
     this.player = new Sleigh(valley).place(0, -35, Math.PI);
     this.sleighs = [this.player];
+    this.gifts = new Gifts(valley, { seed, kinds: ['turbo', 'rush'] });
     this.time = 0;
     this.home = 0;
     this.done = false;
@@ -75,6 +77,7 @@ export class Hunt {
     if (this.done) return;
     this.time += dt;
     if (this.limit && this.time >= this.limit) { this.#end(); return; }
+    this.gifts.step(dt, [{ sleigh: p }], (gift) => { unwrap(gift.kind, p); this.events.push({ type: 'gift', gift, mine: true }); });
     const carried = this.carried;
     for (const s of this.stars) {
       s.wait = Math.max(0, (s.wait ?? 0) - dt);

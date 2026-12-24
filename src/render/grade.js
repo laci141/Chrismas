@@ -12,6 +12,7 @@ export function createGrade() {
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
         vec2 away = vUv - vec2(.5, .55); float edge = smoothstep(.2, .7, length(away * vec2(min(uAspect, 1.9) * .62, 1.)));
+        edge *= 1. - smoothstep(.50, .66, vUv.y); // the sky stays sharp
         float jitter = hash(gl_FragCoord.xy);
         vec3 c = texture2D(tDiffuse, vUv).rgb;
         if (uBlur > .001) {

@@ -13,7 +13,6 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import find_objects, gaussian_filter, label
 
 SRC = Path(sys.argv[1]) / 'assets'
-SKY = Path(sys.argv[1]) / 'raw/milkyway.jpg'
 ASHFALL = Path(sys.argv[2]) / 'assets'
 OUT = Path(sys.argv[3] if len(sys.argv) > 3 else 'assets')
 SNOW = np.array([.90, .94, 1.0])
@@ -99,12 +98,11 @@ for p in ('cedar', 'pine'):
     plant(p)
 rock('cliff', .03)
 timbered()
-# The sky in its full size, fading to black at the edges so that it melts into the dome.
-sky = np.asarray(Image.open(SKY).convert('RGB')).astype(np.float32) / 255
-h, w = sky.shape[:2]
-y, x = np.mgrid[0:h, 0:w]
-edge = np.minimum(step(0, .16, np.minimum(x, w - 1 - x) / w), step(0, .2, np.minimum(y, h - 1 - y) / h))
-save('sky-milkyway.webp', sky * edge[..., None], 84)
+# The sky: turned so that the Milky Way lies level, then the strip around it.
+sky = Image.open('raw/milkyway.jpg').convert('RGB').rotate(31, resample=Image.BICUBIC, expand=True)
+w, h = 1800, 700
+x, y = (sky.width - w) // 2, (sky.height - h) // 2
+sky.crop((x, y, x + w, y + h)).save(OUT / 'sky-milkyway.webp', quality=88, method=6)
 # Barrels beside the market stalls, from Ashfall.
 things = np.asarray(Image.open(ASHFALL / 'things.webp').convert('RGBA'))
 marks, _ = label(things[..., 3] > 128)

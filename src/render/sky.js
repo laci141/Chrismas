@@ -1,4 +1,4 @@
-// Night sky. The Milky Way picture lies on both sides of the dome, so it is seen in either direction.
+// Night sky. The Milky Way follows the horizon, so it stands over the mountains in every direction.
 // It is dark at first and comes back piece by piece with every star that is brought home.
 
 import * as THREE from 'three';
@@ -17,22 +17,22 @@ export class Sky {
           vec3 d = normalize(vDir); float up = max(d.y, 0.);
           vec3 c = mix(vec3(.050, .080, .165), vec3(.006, .011, .034), pow(min(up * 1.5, 1.), .6));
           c += vec3(.035, .030, .045) * exp(-up * 9.);
-          float side = d.z < 0. ? -1. : 1.;
-          vec3 f = vec3(0., .50, side * .866), r = vec3(side, 0., 0.), u = cross(f, r);
-          float a = dot(d, f);
-          if (a > .05) {
-            vec2 q = vec2(dot(d, r), dot(d, u)) / a;
-            vec2 uv = vec2(q.x / 2.7, q.y / 1.52) + .5;
-            if (all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)))) {
-              vec3 sky = texture2D(uPicture, uv).rgb;
-              float piece = vnoise(uv * vec2(7., 4.) + side * 9.) * .6 + vnoise(uv * vec2(17., 10.)) * .25 + .06;
-              float lit = smoothstep(piece, piece + .1, uHome * 1.06);
-              float glint = .9 + .25 * sin(uTime * 2.3 + hash12(floor(uv * 900.)) * 40.);
-              c += sky * sky * (.05 + 2.3 * lit * glint) + sky * .24 * lit;
-              // The edge of a piece that is just coming back shines for a moment.
-              c += vec3(1., .75, .35) * sky * 1.5 * lit * (1. - smoothstep(piece + .1, piece + .22, uHome * 1.06));
-            }
-          }
+          // The band runs along the horizon, four times round and mirrored in turn.
+          float el = asin(clamp(d.y, -1., 1.)); float turn = atan(d.x, d.z) / 1.5707963 + 2.3;
+          float f = fract(turn); f = mod(floor(turn), 2.) > .5 ? 1. - f : f;
+          vec2 uv = vec2(f, (el - .10) / .61), wide = vec2(turn, uv.y);
+          vec2 gx = dFdx(wide), gy = dFdy(wide);
+          if (abs(gx.x) + abs(gy.x) > .5) gx.x = gy.x = 0.;
+          vec3 sky = textureGrad(uPicture, clamp(uv, .002, .998), gx * .7, gy * .7).rgb;
+          float fade = smoothstep(0., .10, uv.y) * smoothstep(1., .72, uv.y);
+          float piece = vnoise(d.xz * 5. + d.y * 3. + 20.) * .6 + vnoise(d.xz * 13. + d.y * 9. + 50.) * .25 + .06; // no seams: made from the direction
+          float lit = smoothstep(piece, piece + .1, uHome * 1.06);
+          c += (pow(sky, vec3(1.5)) * 2.6 + sky * .16) * mix(.05, 1., lit) * fade;
+          c += vec3(1., .75, .35) * sky * 1.5 * lit * fade * (1. - smoothstep(piece + .1, piece + .22, uHome * 1.06));
+          // Higher up only single stars, from a quiet part of the picture.
+          vec2 high = vec2(.5) + d.xz / (d.y + .6) * vec2(.32, .8);
+          vec3 few = textureGrad(uPicture, fract(high), dFdx(high) * .7, dFdy(high) * .7).rgb;
+          c += few * few * few * 1.6 * (1. - fade) * smoothstep(.45, .75, el);
           if (uAurora > .01 && d.y > .02) {
             vec2 p = d.xz / (d.y + .28);
             float wave = vnoise(p * vec2(1.3, 1.) + vec2(uTime * .03, 0.)) * 4.;

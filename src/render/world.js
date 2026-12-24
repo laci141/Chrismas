@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { clamp, damp, lerp, lerpAngle } from '../core/math.js';
-import { Shards, Snowfall, Spray, Stars, Tracks, markTrail } from './effects.js';
+import { burst, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
 import { buildGround } from './ground.js';
 import { Pipeline } from './pipeline.js';
 import { placeRocks } from './rocks.js';
@@ -55,6 +55,7 @@ export class World {
     this.snow = new Snowfall(this.scene, sprite, 3200);
     this.stars = new Stars(this.scene, sprite);
     this.shards = new Shards(this.scene);
+    this.presents = new Presents(this.scene, pictures.gifts);
     this.shownHome = 0;
     this.aurora = 0;
     this.shake = 0;
@@ -110,9 +111,9 @@ export class World {
     for (let i = 0; i < 8; i++) {
       const r = racers[i];
       const s = r?.sleigh;
-      if (!s || (r.out && r.id !== 0)) { this.fleet.set(i, { x: 0, y: -80, z: 0, h: 0, speed: 0, gait: 0, air: 1 }, this.valley, dt); continue; }
+      if (!s || (r.out && r.id !== 0)) { this.fleet.set(i, { x: 0, y: -80, z: 0, h: 0, speed: 0, air: 1 }, this.valley, dt); continue; }
       const b = s.before ?? s;
-      const pose = { x: lerp(b.x, s.x, alpha), y: lerp(b.y, s.y, alpha), z: lerp(b.z, s.z, alpha), h: lerpAngle(b.h, s.h, alpha), steer: s.steer, speed: Math.abs(s.speed), gait: s.gait, air: s.air, vy: s.vy };
+      const pose = { x: lerp(b.x, s.x, alpha), y: lerp(b.y, s.y, alpha), z: lerp(b.z, s.z, alpha), h: lerpAngle(b.h, s.h, alpha), steer: s.steer, speed: Math.abs(s.speed), air: s.air, vy: s.vy };
       if (i === 0) me = pose;
       this.fleet.set(i, pose, this.valley, dt);
       if (screen !== 'menu') this.tracks.lay(i, pose, this.valley);
@@ -124,13 +125,13 @@ export class World {
     this.ghost.show(g && game.time > 0 ? 1 : 0);
     if (g) {
       const speed = this.ghostLast ? Math.hypot(g[0] - this.ghostLast[0], g[2] - this.ghostLast[2]) / Math.max(dt, 0.001) : 0;
-      this.ghostGait = (this.ghostGait ?? 0) + Math.min(40, speed) * dt;
-      this.ghost.set(0, { x: g[0], y: g[1], z: g[2], h: g[3], speed: Math.min(30, speed), gait: this.ghostGait, air: 0 }, this.valley, dt);
+      this.ghost.set(0, { x: g[0], y: g[1], z: g[2], h: g[3], speed: Math.min(30, speed), air: 0 }, this.valley, dt);
       this.ghost.commit();
       this.ghostLast = g;
     }
     this.stars.update(time, dt, game.stars, me, this.spray);
     this.shards.update(time, game.shards);
+    this.presents.update(time, game, this.spray);
     this.spray.update(dt);
     this.snow.uniforms.uTime.value = time;
     this.trailLights.uniforms.uTime.value = time;
@@ -151,6 +152,10 @@ export class World {
       this.pipeline.render(dt);
     }
   }
+
+  burst(gift) { burst(this.spray, gift); }
+
+  splat(sleigh) { splat(this.spray, sleigh); }
 
   /** Names over the sleighs of other people in an online race. */
   #nameOthers(game, screen) {

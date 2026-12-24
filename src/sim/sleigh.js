@@ -18,7 +18,7 @@ export class Sleigh {
   }
 
   place(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, gait: 0 });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, slow: 0, peace: 0 });
     this.y = this.valley.heightAt(x, z);
     this.away = this.valley.nearest(x, z).away;
     this.seen = 0;
@@ -49,17 +49,19 @@ export class Sleigh {
       if (this.charge > 0.7) { this.released = this.charge > 1.6 ? 2 : 1; this.push = this.released * 0.75; }
       this.charge = 0;
     }
-    this.boosting = Boolean(input.boost) && this.tank > 0.01;
+    this.slow = Math.max(0, this.slow - dt);
+    this.peace = Math.max(0, this.peace - dt);
+    this.boosting = Boolean(input.boost) && this.tank > 0.01 && !this.slow;
     if (this.boosting) this.tank = Math.max(0, this.tank - dt * 0.36);
     this.push = Math.max(0, this.push - dt);
 
     const fast = this.boosting || this.push > 0;
-    const top = (TOP * this.power - this.load * 0.9) * (fast ? 1.36 : 1) * (1 - 0.13 * flat);
+    const top = (TOP * this.power - this.load * 0.9) * (fast ? 1.36 : 1) * (1 - 0.13 * flat) * (this.slow ? 0.55 : 1);
     if (ground) {
       const pull = (fast ? 25 : 14.5) * this.power;
       const gas = fast ? 1 : input.gas;
       if (ahead < top) ahead += Math.min(top - ahead, pull * gas * Math.max(0.12, 1 - (ahead / top) ** 2) * dt);
-      else ahead -= (ahead - top) * 0.9 * dt;
+      else ahead -= (ahead - top) * (this.slow ? 2.4 : 0.9) * dt;
       if (input.brake) ahead = ahead > 0.2 ? Math.max(0, ahead - 24 * dt) : Math.max(-5, ahead - 7 * dt);
       else if (!gas) ahead -= ahead * (0.28 + 0.25 * flat) * dt;
       const [gx, gz] = valley.slopeAt(this.x, this.z);
@@ -80,7 +82,6 @@ export class Sleigh {
     this.slip = left;
     this.x += this.vx * dt;
     this.z += this.vz * dt;
-    this.gait += Math.abs(ahead) * dt;
     this.#fall(dt);
     this.#bump();
   }

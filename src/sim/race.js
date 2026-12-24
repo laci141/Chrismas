@@ -2,6 +2,7 @@
 // reach the finish. Ghost run: one lap alone against your own best drive.
 
 import { clamp, createRng, mod } from '../core/math.js';
+import { Gifts, Snowballs, strike, targetOf, unwrap } from './gifts.js';
 import { followTrail } from './pilot.js';
 import { collide, REST, Sleigh } from './sleigh.js';
 
@@ -53,6 +54,9 @@ export class Race {
       }
     }
     if (solo) this.player.tank = 0.4;
+    // Alone there is nobody to throw at.
+    this.gifts = new Gifts(valley, { seed, kinds: solo ? ['turbo', 'rush'] : undefined });
+    this.balls = new Snowballs();
   }
 
   /** Racers still in, best first. */
@@ -83,6 +87,7 @@ export class Race {
       if (force > 3 && live[i].id === 0) this.events.push({ type: 'nudge', force });
     }
     this._shards(dt, live);
+    this._presents(dt, live);
     if (this.done) return;
     if (this.kind === 'race') this._gates();
     else this._record();
@@ -136,6 +141,21 @@ export class Race {
       if (by.id === 0) this.events.push({ type: 'shard' });
     }
   }
+
+  _presents(dt, live) {
+    this.gifts.step(dt, live, (g, r) => {
+      const target = g.kind === 'snowball' ? targetOf(r, this.order) : null;
+      if (target) this._throw(r, target); else unwrap(g.kind, r.sleigh);
+      this._taken(g, r, Boolean(target));
+    });
+    this.balls.step(dt, (r) => this._land(r));
+  }
+
+  _taken(g, r, thrown) { this.events.push({ type: 'gift', gift: g, mine: r.id === 0, thrown }); }
+
+  _throw(from, to) { this.balls.throw(from, to); }
+
+  _land(r) { if (!r.out && strike(r.sleigh)) this.events.push({ type: 'splat', racer: r, mine: r.id === 0 }); }
 
   _gates() {
     if (this.cut >= this.laps * GATES) return;

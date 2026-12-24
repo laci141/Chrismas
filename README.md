@@ -17,6 +17,18 @@ Plain ES modules and three.js 0.180, no build step. Online rooms run on a small 
 
 A sleigh carries four stars. Every star on board makes it heavier and looser, and a hard crash throws one off.
 
+## Presents
+
+They lie on the trail in every mode and work at once.
+
+| Present | Inside |
+| --- | --- |
+| Red | Full boost |
+| Blue | Three seconds of speed |
+| White | A snowball that slows the sleigh in front (races only) |
+
+Nothing in the game flashes: lamps rise in 1.5 s, shine for 6 s, fade in 1.5 s and rest for 2 s.
+
 ## Controls
 
 | Action | Keys |

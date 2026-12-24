@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GATES } from '../sim/race.js';
 import { TRAIL_HALF } from '../sim/valley.js';
+import { giftGeometry } from './buildings.js';
+import { RHYTHM_GLSL } from './rhythm.js';
 import { lamps, starShape } from './village.js';
 
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -30,7 +32,7 @@ export class Snowfall {
 }
 
 export class Spray {
-  constructor(scene, sprite, count = 700) {
+  constructor(scene, sprite, count = 1100) {
     this.count = count;
     this.next = 0;
     this.p = new Float32Array(count * 3);
@@ -131,8 +133,10 @@ export class Stars {
     const beam = new THREE.CylinderGeometry(0.9, 1.9, 75, 16, 1, true).translate(0, 37.5, 0);
     this.beams = new THREE.InstancedMesh(beam, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying float vY; varying float vE; void main(){ vY = uv.y; vec4 w = instanceMatrix * vec4(position, 1.); vec3 n = normalize(mat3(instanceMatrix) * normal); vE = abs(dot(normalize(cameraPosition - w.xyz), n)); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'varying float vY, vE; void main(){ gl_FragColor = vec4(vec3(1., .74, .34) * pow(1. - vY, 1.6) * vE * vE * .8, 1.); }',
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `uniform float uTime; varying float vY, vE, vOn; ${RHYTHM_GLSL}
+        void main(){ vY = uv.y; vOn = .12 + .88 * rhythm(uTime + mod(instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23, 11.)); vec4 w = instanceMatrix * vec4(position, 1.); vec3 n = normalize(mat3(instanceMatrix) * normal); vE = abs(dot(normalize(cameraPosition - w.xyz), n)); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: 'varying float vY, vE, vOn; void main(){ gl_FragColor = vec4(vec3(1., .74, .34) * pow(1. - vY, 1.6) * vE * vE * .95 * vOn, 1.); }',
     }), 12);
     for (const m of [this.mesh, this.beams]) { m.frustumCulled = false; scene.add(m); }
     this.beams.renderOrder = 3;
@@ -146,6 +150,7 @@ export class Stars {
 
   update(time, dt, stars, pose, spray) {
     const { object } = this;
+    this.beams.material.uniforms.uTime.value = time;
     let on = 0;
     for (let i = 0; i < 12; i++) {
       const s = stars?.[i];
@@ -198,6 +203,58 @@ export class Shards {
     });
     this.mesh.instanceMatrix.needsUpdate = true;
   }
+}
+
+const CONFETTI = [[2.6, 1.6, 0.4], [2.3, 0.25, 0.3], [0.35, 1.7, 0.7], [0.45, 0.8, 2.4], [2.3, 2.2, 2.1]];
+
+/** Presents on the trail, and the snowballs that come out of them. */
+export class Presents {
+  constructor(scene, map) {
+    const material = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.5, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.42 });
+    this.meshes = Object.fromEntries([['turbo', 0], ['rush', 2], ['snowball', 4]].map(([kind, picture]) => [kind, new THREE.InstancedMesh(giftGeometry(picture, kind === 'snowball' ? 1.9 : 1.5), material, 18)]));
+    this.balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.38, 12, 9), new THREE.MeshStandardMaterial({ color: '#f4f8ff', emissive: '#8fa8dc', emissiveIntensity: 0.5, roughness: 0.9 }), 12);
+    for (const m of [...Object.values(this.meshes), this.balls]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); }
+    this.object = new THREE.Object3D();
+  }
+
+  update(time, game, spray) {
+    const { object } = this;
+    const count = { turbo: 0, rush: 0, snowball: 0 };
+    object.scale.setScalar(1);
+    for (const g of game.gifts?.list ?? []) {
+      if (g.wait > 0) continue;
+      object.position.set(g.x, g.y + 0.45 + Math.sin(time * 1.4 + g.id) * 0.13, g.z);
+      object.rotation.y = g.h + Math.PI + Math.sin(time * 0.7 + g.id) * 0.5;
+      object.updateMatrix();
+      this.meshes[g.kind].setMatrixAt(count[g.kind]++, object.matrix);
+    }
+    for (const [kind, m] of Object.entries(this.meshes)) { m.count = count[kind]; m.instanceMatrix.needsUpdate = true; }
+    const balls = (game.balls?.list ?? []).slice(0, 12);
+    balls.forEach((b, i) => {
+      const t = b.t / b.time;
+      const { x, y, z } = b.to.sleigh;
+      object.position.set(b.x + (x - b.x) * t, b.y + (y + 1.2 - b.y) * t + Math.sin(t * Math.PI) * b.high, b.z + (z - b.z) * t);
+      object.updateMatrix();
+      this.balls.setMatrixAt(i, object.matrix);
+      spray.emit(...object.position.toArray(), 0, 0, 0, { life: 0.5, size: 0.35, fall: 2 });
+    });
+    this.balls.count = balls.length;
+    this.balls.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** A present bursts: confetti and one soft glow that only fades. */
+export function burst(spray, { x, y, z }) {
+  for (let i = 0; i < 95; i++) {
+    const [a, u, v] = [Math.random() * 6.28, Math.random() * 1.3 - 0.1, 3 + Math.random() * 7];
+    spray.emit(x, y + 0.8, z, Math.cos(a) * Math.cos(u) * v, Math.sin(u) * v + 3.5, Math.sin(a) * Math.cos(u) * v, { life: 1.1 + Math.random() * 0.8, size: 0.16 + Math.random() * 0.24, color: CONFETTI[i % 5], fall: 6 });
+  }
+  spray.emit(x, y + 1, z, 0, 0.5, 0, { life: 0.9, size: 3.4, color: [1.1, 0.75, 0.32], fall: 0 });
+}
+
+/** A snowball breaks on a sleigh. */
+export function splat(spray, { x, y, z, vx, vz }) {
+  for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28; spray.emit(x, y + 1.3, z, vx * 0.7 + Math.cos(a) * 4, 1 + Math.random() * 4, vz * 0.7 + Math.sin(a) * 4, { life: 0.9, size: 0.35 + Math.random() * 0.6 }); }
 }
 
 function striped(geometry, bands) {

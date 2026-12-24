@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/math.js';
 import { buildingGeometry, giftGeometry, stallGeometry } from './buildings.js';
 import { houseGeometry } from './houses.js';
+import { RHYTHM_GLSL } from './rhythm.js';
 import { bigTree } from './trees.js';
 
 const TREE = 17;
@@ -36,9 +37,11 @@ export function lamps(list, sprite, size = 1) {
   const material = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec3 color; attribute float aFrom; uniform float uHome, uTime, uTall, uSize; varying vec3 vC;
+      ${RHYTHM_GLSL}
       void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p;
         float on = smoothstep(aFrom - .001, aFrom + .04, uHome);
-        float blink = .82 + .18 * sin(uTime * 2. + position.x * 3. + position.y * 5.);
+        // Neighbours take turns, so the whole never gets dark.
+        float blink = .22 + .78 * rhythm(uTime + fract(position.x * 7.3 + position.y * 3.1 + position.z * 5.7) * 11.);
         vC = color * on * blink * 2.6; gl_PointSize = on < .01 ? 0. : clamp(uSize * uTall / -p.z, 1.5, 90.); }`,
     fragmentShader: 'uniform sampler2D uMap; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * texture2D(uMap, gl_PointCoord).a, 1.); }',
   });

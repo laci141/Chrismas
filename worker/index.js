@@ -107,7 +107,10 @@ export class Room extends DurableObject {
     else if (m?.t === 'ai' && host && Array.isArray(m.list)) this.#send({ t: 'ai', list: m.list }, ws);
     else if (m?.t === 'out' && host && Number.isInteger(m.seat)) this.#send({ t: 'out', seat: m.seat, cut: m.cut }, ws);
     else if (m?.t === 'fin' && Number.isInteger(m.seat) && Number.isFinite(m.time) && (host || this.room.seats[m.seat] === me.id)) this.#send({ t: 'fin', seat: m.seat, time: m.time }, ws);
-    else if (m?.t === 'name' && typeof m.name === 'string') {
+    else if ((m?.t === 'gift' || m?.t === 'ball') && Number.isInteger(m.seat) && (host || this.room.seats[m.seat] === me.id)) {
+      if (m.t === 'gift' && Number.isInteger(m.gift)) this.#send({ t: 'gift', seat: m.seat, gift: m.gift }, ws);
+      if (m.t === 'ball' && Number.isInteger(m.to)) this.#send({ t: 'ball', seat: m.seat, to: m.to }, ws);
+    } else if (m?.t === 'name' && typeof m.name === 'string') {
       const name = m.name.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 12);
       if (name) { ws.serializeAttachment({ ...me, name }); this.#tell(); }
     } else if (m?.t === 'away') {

@@ -88,6 +88,7 @@ export class Sound {
     if (!this.ctx) return;
     if (e.type === 'pick') this.chime(['E5', 'G5', 'B5', 'E6'].slice(0, 1 + e.count), 0.08);
     else if (e.type === 'deliver') this.chime(['C5', 'E5', 'G5', 'C6', 'E6', 'G6'], 0.11, 0.13);
+    else if (e.type === 'gift') { if (e.mine) { this.tone(190, { to: 70, length: 0.14, level: 0.22, type: 'triangle', wet: false }); this.chime(['G5', 'B5', 'D6', 'G6'], 0.05, 0.09); } } else if (e.type === 'splat') { if (e.mine) this.tone(300, { to: 90, length: 0.25, level: 0.2, type: 'triangle' }); }
     else if (e.type === 'spill') this.tone(700, { to: 180, length: 0.5, type: 'triangle' });
     else if (e.type === 'shard') this.tone(hz('A5'), { to: hz('E6'), length: 0.16, level: 0.08 });
     else if (e.type === 'count') this.tone(hz('G4'), { length: 0.35, level: 0.2 });

@@ -60,7 +60,12 @@ function photoGeometry(data, at = [0, 0, 0]) {
 
 // Joints in metres: height and z of shoulder and knee, of hip and hock.
 const LEGS = /* glsl */ `
-  float swing = sin(aGait.x + aLeg.z) * .52 * aGait.y; float bend = max(0., cos(aGait.x + aLeg.z)) * aGait.y;
+  // Slow: a trot, diagonal legs together. Fast: a gallop, hind legs close together, then the fore legs,
+  // then a moment in the air. Legs lift quickly and push longer.
+  float trot = aGait.x + aLeg.z; float left_ = step(0., position.x);
+  float run = aGait.x + (aLeg.w < 1.5 ? 3.35 + .75 * left_ : .55 * left_); run += .38 * sin(run);
+  float swing = mix(sin(trot) * .50, sin(run) * (aLeg.w < 1.5 ? .66 : .60), aGait.z) * aGait.y;
+  float bend = mix(max(0., cos(trot)), pow(max(0., cos(run)), .8), aGait.z) * aGait.y;
   bool fore = aLeg.w < 1.5; bool leg = aLeg.w > .5 && aLeg.w < 2.5;
   if (leg) {
     vec2 knee = fore ? vec2(.343, .246) : vec2(.519, -.822); vec2 hip = fore ? vec2(.735, .257) : vec2(.897, -.649);
@@ -69,7 +74,10 @@ const LEGS = /* glsl */ `
     a = (swing + (fore ? .12 : .30) * bend) * aLeg.x; c = cos(a); s = sin(a);
     k = transformed.yz - hip; transformed.yz = hip + vec2(c * k.x + s * k.y, -s * k.x + c * k.y);
   } else { float head = smoothstep(.55, 1.05, position.z); transformed.y += sin(aGait.x * 2. + .8) * .045 * aGait.y * head; transformed.z += sin(aGait.x * 2.) * .02 * aGait.y * head; }
-  transformed.y += abs(sin(aGait.x)) * .085 * aGait.y;`;
+  // In the gallop the body rocks: shoulders up while the hind legs push, then down over the fore legs.
+  float rock = sin(aGait.x + .9) * .075 * aGait.y * aGait.z; float c0 = cos(rock), s0 = sin(rock);
+  vec2 b0 = transformed.yz - vec2(1.05, 0.); transformed.yz = vec2(1.05, 0.) + vec2(c0 * b0.x + s0 * b0.y, -s0 * b0.x + c0 * b0.y);
+  transformed.y += mix(abs(sin(aGait.x)) * .06, (.5 + .5 * sin(aGait.x + 2.4)) * .10, aGait.z) * aGait.y;`;
 
 /** kind: 'photo' for sleigh and driver, 'deer', 'gifts', 'cargo'. `gain` brings painted parts to the brightness of the paint. */
 function material(kind, ghost, map = null, mask = null, gain = 1) {
@@ -77,7 +85,7 @@ function material(kind, ghost, map = null, mask = null, gain = 1) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uMask: { value: mask }, uGain: { value: gain } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aTint; varying vec3 vTint; varying float vNose; ${kind === 'deer' ? 'attribute vec2 aGait; attribute vec4 aLeg;' : ''}`)
+      .replace('#include <common>', `#include <common>\nattribute vec3 aTint; varying vec3 vTint; varying float vNose; ${kind === 'deer' ? 'attribute vec3 aGait; attribute vec4 aLeg;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTint = aTint; vNose = 0.;${kind === 'deer' ? `vNose = step(2.5, aLeg.w) * step(.9, aTint.r);\n${LEGS}` : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vNose; uniform sampler2D uMask; uniform float uGain;')
@@ -111,12 +119,12 @@ export class Fleet {
     this.cargo = make(cargoGeometry(), count, 'cargo');
     this.gifts = make(giftsGeometry(), count, 'gifts', pictures.gifts);
     this.deer = make(photoGeometry(models.reindeer), count * 2, 'deer', pictures.reindeer);
-    this.deer.geometry.setAttribute('aGait', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 2));
+    this.deer.geometry.setAttribute('aGait', new THREE.InstancedBufferAttribute(new Float32Array(count * 6), 3));
     // Everything that stands where the sleigh stands shares its places.
     this.drivers.instanceMatrix = this.cargo.instanceMatrix = this.gifts.instanceMatrix = this.sleighs.instanceMatrix;
     this.object = new THREE.Object3D();
     this.object.rotation.order = 'YXZ';
-    this.tilt = Array.from({ length: count }, () => ({ pitch: 0, roll: 0, swing: 0 }));
+    this.tilt = Array.from({ length: count }, (_, i) => ({ pitch: 0, roll: 0, swing: 0, stride: i * 1.7 }));
   }
 
   /** `plain` leaves the sleigh in the red of the photograph. */
@@ -131,7 +139,7 @@ export class Fleet {
 
   show(n) { this.sleighs.count = this.drivers.count = this.cargo.count = this.gifts.count = n; this.deer.count = n * 2; }
 
-  /** `pose`: x, y, z, h, steer, speed, gait, air. */
+  /** `pose`: x, y, z, h, steer, speed, air. */
   set(i, pose, valley, dt) {
     const { object, tilt: { [i]: t } } = this;
     const [sin, cos] = [Math.sin(pose.h), Math.cos(pose.h)];
@@ -148,6 +156,9 @@ export class Fleet {
     object.rotation.set(t.pitch, pose.h, -t.roll);
     object.updateMatrix();
     this.sleighs.setMatrixAt(i, object.matrix);
+    // Animals run faster mostly with longer strides: 1.5 a second in the trot, 2.7 at full speed.
+    const gallop = Math.min(1, Math.max(0, (pose.speed - 9) / 6));
+    t.stride = (t.stride + dt * Math.PI * 2 * (pose.speed < 0.3 ? 0 : 1.1 + Math.min(36, pose.speed) * 0.045)) % (Math.PI * 200);
     const gait = this.deer.geometry.attributes.aGait;
     for (const side of [0, 1]) {
       const left = side ? -0.62 : 0.62;
@@ -159,7 +170,7 @@ export class Fleet {
       object.rotation.set(t.pitch, turn, 0);
       object.updateMatrix();
       this.deer.setMatrixAt(i * 2 + side, object.matrix);
-      gait.setXY(i * 2 + side, pose.gait * (0.95 - 0.012 * Math.min(30, pose.speed)) + side * 0.7, Math.min(1, pose.speed / 9) * (flying ? 0.55 : 0.95));
+      gait.setXYZ(i * 2 + side, t.stride + side * 0.7, Math.min(1, pose.speed / 7) * (flying ? 0.55 : 0.95), gallop);
     }
   }
 

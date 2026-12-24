@@ -52,7 +52,13 @@ const parts = {
     assert.deepEqual((await all[4].wait('s')).s, [1, 2, 3]);
     all[3].send({ t: 'out', seat: 0 });
     all[3].send({ t: 'fin', seat: 0, time: 1 });
+    all[3].send({ t: 'ball', seat: 3, to: 1 });
+    assert.deepEqual(await all[4].wait('ball'), { t: 'ball', seat: 3, to: 1 });
+    all[3].send({ t: 'gift', seat: 3, gift: 2 });
+    assert.equal((await all[4].wait('gift')).gift, 2);
+    all[3].send({ t: 'ball', seat: 5, to: 1 });
     await pause(200);
+    assert.equal(all[4].last('ball').seat, 3, 'nobody throws for others');
     assert.ok(!all[4].last('out') && !all[4].last('fin'), 'nobody decides for others');
     all[0].send({ t: 'away', away: true });
     assert.equal((await all[4].wait('room', (m) => m.host !== start.seats[0])).host, start.seats[1], 'a hidden host is replaced');

@@ -54,7 +54,7 @@ function start(next, tank = {}) {
   } else {
     home = STARS;
     aurora = true;
-    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost', ghost: records.ghost, seed: 7 + Math.floor(Math.random() * 1000), ...tank });
+    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost', ghost: records.ghost, seed: next === 'ghost' ? 24 : 7 + Math.floor(Math.random() * 1000), ...tank });
     sound.play('race');
   }
   enter();
@@ -190,7 +190,13 @@ function handle(e) {
   } else if (e.type === 'count') hud.count(String(e.n));
   else if (e.type === 'go') hud.count('Go!');
   else if (e.type === 'out' && e.id !== 0) hud.say(`${e.name} is out, ${e.left} left`);
-  else if (e.type === 'left') hud.say(`${e.name} left, a computer driver takes over`);
+  else if (e.type === 'gift') {
+    world.burst(e.gift);
+    if (e.mine) hud.say(e.gift.kind === 'turbo' ? 'Full boost!' : e.gift.kind === 'rush' ? 'Three seconds of speed!' : e.thrown ? 'Snowball on its way!' : 'Nobody in reach: some boost instead', 'gold');
+  } else if (e.type === 'splat') {
+    world.splat(e.racer.sleigh);
+    if (e.mine) { world.shake = 0.7; hud.say('Hit by a snowball!', 'red'); }
+  } else if (e.type === 'left') hud.say(`${e.name} left, a computer driver takes over`);
   else if (e.type === 'table') { if (screen === 'done') showTable(); }
   else if (e.type === 'reset') { world.snap(game.player); }
   else if (e.type === 'finish') finish(e);
