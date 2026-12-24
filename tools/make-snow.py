@@ -1,6 +1,6 @@
 """Turns the daytime pictures of Touge Night into snowy ones.
 
-Usage: python3 tools/make-snow.py <folder with the Touge Night assets> [assets]
+Usage: python3 tools/make-snow.py <folder of touge-night> <folder of ashfall> [assets]
 Needs: numpy scipy pillow
 
 Plants get snow where their normal map points up, roofs and rock where the light falls from above.
@@ -10,10 +10,12 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import find_objects, gaussian_filter, label
 
-SRC = Path(sys.argv[1])
-OUT = Path(sys.argv[2] if len(sys.argv) > 2 else 'assets')
+SRC = Path(sys.argv[1]) / 'assets'
+SKY = Path(sys.argv[1]) / 'raw/milkyway.jpg'
+ASHFALL = Path(sys.argv[2]) / 'assets'
+OUT = Path(sys.argv[3] if len(sys.argv) > 3 else 'assets')
 SNOW = np.array([.90, .94, 1.0])
 
 
@@ -110,5 +112,17 @@ for p in ('cedar', 'pine'):
 rock('cliff', .03)
 panorama('range')
 timbered()
-sky = Image.open(SRC / 'sky-milkyway.webp').convert('RGB')
-sky.resize((2048, 1152), Image.LANCZOS).save(OUT / 'sky-milkyway.webp', quality=80, method=6)
+# The sky in its full size, fading to black at the edges so that it melts into the dome.
+sky = np.asarray(Image.open(SKY).convert('RGB')).astype(np.float32) / 255
+h, w = sky.shape[:2]
+y, x = np.mgrid[0:h, 0:w]
+edge = np.minimum(step(0, .16, np.minimum(x, w - 1 - x) / w), step(0, .2, np.minimum(y, h - 1 - y) / h))
+save('sky-milkyway.webp', sky * edge[..., None], 84)
+# Wood for the market stalls, from Ashfall.
+save('planks.webp', np.asarray(Image.open(ASHFALL / 'planks.webp').convert('RGB')).astype(np.float32) / 255, 80, (512, 512))
+things = np.asarray(Image.open(ASHFALL / 'things.webp').convert('RGBA'))
+marks, _ = label(things[..., 3] > 128)
+barrel = [o for o in find_objects(marks) if 300 < o[1].start < 420 and o[0].stop - o[0].start > 200][0]
+wood = things[barrel][..., :3]
+inset = int(wood.shape[1] * .14)  # the round edges are too dark for a texture
+save('barrel.webp', wood[:, inset:-inset].astype(np.float32) / 255, 82, (256, 256))

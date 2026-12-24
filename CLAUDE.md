@@ -1,0 +1,28 @@
+# Starfall Sleigh: project memory
+
+Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
+
+## How to work here
+
+- Chat in short Hungarian. Code, comments, UI text, commits and `CHANGELOG.md` in English.
+- Every commit adds a line to `CHANGELOG.md` under today's date (`## YYYY-MM-DD`) and ends with "🤖 Generated with Claude Code" only: no session link, no trailer, no model name.
+- The repository is public: no private data. `.claude/` and `PROMPT.md` stay out of commits.
+- Keep the glass panels on phone and desktop and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
+
+## Rules of the engine
+
+- Heading `h` points along `(sin h, cos h)` in `(x, z)`; left is `(cos h, -sin h)`. Positive steer means left.
+- `src/sim` knows nothing about the browser. `Hunt` and `Race` report what happened through `events`; `src/main.js` reads them.
+- `Valley.heightAt` uses exactly the triangles of the drawn ground. Change both together.
+- Anything solid goes in with `valley.addSolid`. Trees, rocks and stars keep away from it by themselves.
+- The sky picture must fade to black at its edges (`tools/make-snow.py` does it).
+
+## Tests
+
+- `npm test`, then `tools/check/play.cjs keys`, `touch` and `eve`, and look at pictures from `tools/check/view.cjs`.
+- There is no graphics card in the cloud: frame times measured there say nothing.
+
+## Next
+
+- Online race with friends (Cloudflare Durable Objects), to be discussed first.
+- Better pictures from `docs/image-prompts.md`: reindeer, sleigh and driver as models.

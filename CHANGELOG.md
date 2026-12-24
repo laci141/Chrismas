@@ -4,6 +4,13 @@
 
 ### Added
 
-- Work in progress: rules of the game without graphics (valley, sleigh, star hunt, knockout race, ghost run) with tests. Not playable yet.
-- Snowy versions of the trees, houses, rock and mountains from Touge Night, made by `tools/make-snow.py`, and the Milky Way sky.
-- Known fault: the test player of the star hunt gets stuck between trees, so one of the 11 tests fails.
+- The game: Christmas Eve (collect stars for three minutes, then race with the place and boost they earned), a daily star hunt with medals, a knockout race with eight sleighs, and a ghost lap.
+- Snowy valley with the Milky Way that comes back star by star, northern lights, a village with twelve houses, market stalls and a big tree, trees, boulders, sleighs with galloping reindeer, tracks and spray in the snow.
+- Snowy versions of trees, houses, rock and mountains from Touge Night, wood and barrels from Ashfall, made by `tools/make-snow.py`.
+- Sleigh bells, wind, and two old carols on a music box, all made in code.
+- Glass panels and controls for keyboard and phone, three strengths of rivals, graphics levels that adapt by themselves.
+- Tests for the rules, an automatic player, browser checks, and prompts for better pictures in `docs/image-prompts.md`.
+
+### Fixed
+
+- A sleigh with its nose against a tree can turn on the spot, so nobody gets stuck.

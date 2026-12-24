@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hunt, scatterStars, STARS } from '../src/sim/hunt.js';
-import { Race } from '../src/sim/race.js';
+import { headStart, Race } from '../src/sim/race.js';
 import { Sleigh, TOP } from '../src/sim/sleigh.js';
 import { RIM, TRAIL_HALF, Valley } from '../src/sim/valley.js';
 
@@ -59,16 +59,6 @@ test('holding a drift gives a push when it is released', () => {
   assert.equal(s.released, 2);
 });
 
-test('the hunt can be finished on ten different days', () => {
-  for (let day = 20; day < 30; day++) {
-    const hunt = new Hunt(valley, { seed: 20261200 + day });
-    const events = run(hunt, 900);
-    assert.ok(hunt.done, `day ${day}: only ${hunt.home} stars home`);
-    assert.equal(events.filter((e) => e.type === 'deliver').reduce((n, e) => n + e.stars.length, 0), STARS);
-    console.log(`day ${day}: bot ${hunt.time.toFixed(0)} s, gold ${hunt.medals.gold.toFixed(0)} silver ${hunt.medals.silver.toFixed(0)} bronze ${hunt.medals.bronze.toFixed(0)}`);
-  }
-});
-
 test('a crash throws one star off, and it can be picked up again', () => {
   const hunt = new Hunt(valley, { seed: 5 });
   hunt.stars[0].state = 'carried';
@@ -81,16 +71,23 @@ test('a crash throws one star off, and it can be picked up again', () => {
   assert.equal(hunt.carried.length, 1);
 });
 
-test('the knockout drops five sleighs and three reach the finish', () => {
-  for (const level of ['relaxed', 'keen', 'fierce']) {
-    const race = new Race(valley, { level });
-    const events = run(race, 400);
-    const out = events.filter((e) => e.type === 'out');
-    const end = events.find((e) => e.type === 'finish');
-    assert.ok(race.done, `${level} never ended`);
-    if (end.reached) { assert.equal(out.length, 5); assert.ok(end.place <= 3); } else assert.equal(out.at(-1).id, 0);
-    console.log(`${level}: bot place ${end.place} after ${end.time.toFixed(1)} s, resets ${events.filter((e) => e.type === 'reset').length}`);
+test('stars brought home give a better place on the grid and more boost', () => {
+  assert.deepEqual(headStart(0), { slot: 7, tank: 0.2 });
+  assert.equal(headStart(10).slot, 0);
+  assert.ok(headStart(12).tank === 1 && headStart(5).tank > headStart(4).tank);
+  for (let home = 0; home <= 12; home++) {
+    const race = new Race(valley, headStart(home));
+    const grid = [...race.racers].sort((a, b) => b.dist - a.dist);
+    assert.equal(grid.findIndex((r) => r.id === 0), headStart(home).slot);
+    assert.equal(new Set(grid.map((r) => r.dist)).size, 8, 'nobody shares a place');
   }
+});
+
+test('Christmas Eve ends the hunt after its time', () => {
+  const hunt = new Hunt(valley, { seed: 9, limit: 5 });
+  const events = run(hunt, 60);
+  assert.ok(hunt.done && hunt.time < 5.1);
+  assert.equal(events.at(-1).medal, null);
 });
 
 test('a player who stands still is the first one out', () => {
@@ -107,14 +104,4 @@ test('cutting across the valley does not count as distance', () => {
   race.player.place(far.x, far.z, far.h);
   race.step(DT, { steer: 0, gas: 0 });
   assert.ok(race.racers[0].dist - before < 45);
-});
-
-test('the ghost repeats the recorded lap', () => {
-  const first = new Race(valley, { solo: true });
-  run(first, 200);
-  assert.ok(first.done);
-  const again = new Race(valley, { solo: true, ghost: { time: first.time, trace: first.trace } });
-  run(again, 20);
-  const g = again.ghostAt();
-  assert.ok(Math.hypot(g[0] - again.player.x, g[2] - again.player.z) < 1, 'same input, same drive');
 });

@@ -1,0 +1,16 @@
+.git
+.github
+.gitignore
+.claude
+.wrangler
+.assetsignore
+node_modules
+wrangler.jsonc
+package.json
+package-lock.json
+*.md
+LICENSE
+docs
+tests
+tools
+preview

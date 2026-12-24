@@ -8,12 +8,15 @@ import { collide, REST, Sleigh } from './sleigh.js';
 export const LAPS = 2;
 export const GATES = 3; // per lap
 export const FIELD = 8;
+
+/** What the stars brought home on Christmas Eve are worth at the start of the race. */
+export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
 const RATE = 0.125; // seconds between two ghost samples
 export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.88, 0.97], fierce: [0.95, 1.03] };
 const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
 
 export class Race {
-  constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, seed = 7 } = {}) {
+  constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, slot = FIELD - 1, seed = 7 } = {}) {
     this.kind = solo ? 'ghost' : 'race';
     this.valley = valley;
     this.laps = solo ? 1 : LAPS;
@@ -28,9 +31,10 @@ export class Race {
     const count = solo ? 1 : FIELD;
     const [slow, quick] = LEVELS[level];
     this.racers = Array.from({ length: count }, (_, i) => {
-      const slot = count - 1 - i; // the player starts at the back
-      const s = -6 - slot * 5.5 * (solo ? 0 : 1);
-      const lane = solo ? 0 : slot % 2 ? 3.4 : -3.4;
+      // Rivals fill the grid from the back, the quickest in front; the player has a place of their own.
+      const at0 = solo ? 0 : i === count - 1 ? slot : count - 1 - i - (count - 1 - i <= slot ? 1 : 0);
+      const s = -6 - at0 * 5.5;
+      const lane = solo ? 0 : at0 % 2 ? 3.4 : -3.4;
       const at = valley.trail(s, lane);
       const sleigh = new Sleigh(valley).place(at.x, at.z, at.h);
       const me = i === count - 1 ? 0 : i + 1;

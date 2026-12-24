@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starfall Sleigh</title>
+<meta name="claude:search" content="A playable 3D Christmas game. The player drives a reindeer sleigh through a snowy valley at night, brings fallen stars to a village tree so that houses and the Milky Way light up again, and then races seven other sleighs in a knockout race. Also a daily star hunt and a ghost lap. Half-timbered houses, snowy pines, frosted-glass panels; keyboard and touch. Also known as a sleigh racing or Santa driving game.">
+<meta name="description" content="Bring the fallen stars home with your reindeer sleigh, then race through the snowy valley. Free 3D Christmas game in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+} }
+</script>
+</head>
+<body data-screen="loading">
+<canvas id="view" aria-label="Game view"></canvas>
+
+<section id="loading" class="glass">
+  <h1>Starfall Sleigh</h1>
+  <p id="load-text">The snow is falling into place…</p>
+  <div class="track"><i id="bar"></i></div>
+</section>
+
+<main id="menu">
+  <header>
+    <h1>Starfall Sleigh</h1>
+    <p>The stars have fallen into the valley. Bring them home, then race the other sleighs.</p>
+  </header>
+  <nav class="glass" aria-label="Game modes">
+    <button id="play-eve" class="main" data-start="eve"><b>Christmas Eve</b><span id="best-eve"></span></button>
+    <button data-start="hunt"><b>Star hunt</b><span id="best-hunt"></span></button>
+    <button data-start="race"><b>Knockout race</b><span id="best-race"></span></button>
+    <button data-start="ghost"><b>Ghost lap</b><span id="best-ghost"></span></button>
+    <div class="options">
+      <button id="set-level"></button>
+      <button id="set-quality"></button>
+      <button id="set-sound"></button>
+    </div>
+  </nav>
+  <p class="keys glass"><span><kbd>W A S D</kbd> or arrows drive</span><span><kbd>Space</kbd> hold to drift, let go for a push</span><span><kbd>E</kbd> boost</span><span><kbd>R</kbd> back to the trail</span><span><kbd>Esc</kbd> pause</span></p>
+</main>
+
+<div id="hud">
+  <section id="stats" class="glass"><p><strong id="big"></strong> <span id="label"></span></p><p id="time"></p><p id="extra"></p></section>
+  <section id="guide" class="glass"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z"/></svg><span id="where"></span></section>
+  <section id="mapbox" class="glass"><canvas id="map" width="280" height="280" aria-label="Map of the valley"></canvas></section>
+  <button id="pause" class="glass" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
+  <section id="boost" class="glass" data-charge="0"><span><b id="speed">0</b> km/h</span><div class="track"><i id="tank"></i></div></section>
+  <p id="toast" role="status"></p>
+  <p id="count" aria-hidden="true"></p>
+  <div id="touch">
+    <div class="pad left"><button data-hold="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button><button data-hold="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button></div>
+    <div class="pad right"><button data-hold="brake">Brake</button><button data-hold="drift">Drift</button><button data-hold="boost" class="hot">Boost</button></div>
+  </div>
+</div>
+
+<section id="paused" class="glass panel" aria-label="Pause">
+  <h2>Pause</h2>
+  <button id="resume" class="main">Continue</button>
+  <button id="restart">Start again</button>
+  <button id="quit">Menu</button>
+</section>
+
+<section id="done" class="glass panel" aria-label="Result">
+  <h2 id="result-title"></h2>
+  <p id="result-text"></p>
+  <dl id="result-rows"></dl>
+  <button id="next" class="main"></button>
+  <button id="leave">Menu</button>
+</section>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

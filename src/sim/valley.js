@@ -43,7 +43,7 @@ export class Valley {
     const r = Math.hypot(x, z);
     const hills = (fbm2(x * 0.0085 + 40, z * 0.0085 + 11, 4) - 0.5) * 46 + (fbm2(x * 0.034, z * 0.034 + 70, 2) - 0.5) * 5;
     const crags = 0.65 + 0.7 * fbm2(x * 0.017 + 5, z * 0.017 + 90, 3);
-    return hills * smoothstep(VILLAGE, VILLAGE + 90, r) + smoothstep(RIM - 70, HALF, r) * 150 * crags;
+    return hills * smoothstep(VILLAGE, VILLAGE + 90, r) + smoothstep(RIM - 70, HALF, r) * 92 * crags;
   }
 
   #layTrail() {
@@ -197,10 +197,27 @@ export class Valley {
       for (const side of [-2.6, 0, 2.6]) for (const deep of [2.6, 7.4]) this.addSolid(x - Math.sin(h) * deep + Math.cos(h) * side, z - Math.cos(h) * deep - Math.sin(h) * side, 2.9);
     }
     this.addSolid(0, 0, 2.2);
+    // Market stalls in front of every second house, open towards the tree.
+    this.stalls = this.houses.filter((_, i) => i % 2 === 0).map((h) => {
+      const k = 26 / Math.hypot(h.x, h.z);
+      const at = { x: h.x * k, z: h.z * k, h: h.h };
+      for (const side of [-1.2, 1.2]) this.addSolid(at.x + Math.cos(at.h) * side, at.z - Math.sin(at.h) * side, 1.3);
+      return at;
+    });
   }
 
   #plant() {
     const rng = createRng(this.seed);
+    this.rocks = [];
+    for (let tries = 0; tries < 4000 && this.rocks.length < 90; tries++) {
+      const a = rng() * Math.PI * 2;
+      const r = VILLAGE + 20 + Math.sqrt(rng()) * (RIM - 10 - VILLAGE);
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+      const size = 1 + rng() ** 2 * 2.6;
+      if (this.nearest(x, z).away < TRAIL_HALF + 6 + size || !this.free(x, z, size + 3)) continue;
+      this.rocks.push({ x, z, y: this.heightAt(x, z), size, turn: rng() * Math.PI * 2 });
+      this.addSolid(x, z, size * 0.92);
+    }
     this.trees = [];
     for (let tries = 0; tries < 14000 && this.trees.length < 1700; tries++) {
       const a = rng() * Math.PI * 2;

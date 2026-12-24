@@ -1,0 +1,237 @@
+// Puts the layers together: screens, the game that is running, sound and picture.
+
+import { Sound } from './audio/audio.js';
+import { Input } from './core/input.js';
+import { FixedLoop } from './core/loop.js';
+import { formatTime } from './core/math.js';
+import { load, save } from './core/storage.js';
+import { loadAssets } from './render/assets.js';
+import { World } from './render/world.js';
+import { CARRY, daySeed, EVENING, Hunt, STARS } from './sim/hunt.js';
+import { headStart, Race } from './sim/race.js';
+import { REST } from './sim/sleigh.js';
+import { Valley } from './sim/valley.js';
+import { clock, Hud, nth } from './ui/hud.js';
+
+const $ = (id) => document.getElementById(id);
+const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
+const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
+const settings = { level: 'keen', quality: 'auto', muted: false, ...load('settings', {}) };
+const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
+
+let screen = 'loading'; // loading, menu, play, pause, done
+let mode = 'eve'; // eve, hunt, race, ghost
+let game;
+let home = 12; // stars that stand in the sky
+let aurora = true;
+let world;
+let hud;
+let input;
+let auto = false; // test player
+const sound = new Sound(settings.muted);
+
+const show = (next) => {
+  screen = next;
+  document.body.dataset.screen = next;
+  input?.clear();
+  const focus = { menu: 'play-eve', pause: 'resume', done: 'next' }[next];
+  if (focus && !input?.touch) $(focus)?.focus({ preventScroll: true });
+};
+
+function start(next, tank = {}) {
+  mode = next;
+  sound.wake();
+  if (next === 'eve' || next === 'hunt') {
+    game = new Hunt(world.valley, { limit: next === 'eve' ? EVENING : null });
+    home = 0;
+    aurora = false;
+    hud.say(next === 'eve' ? 'Bring home as many stars as you can in 3 minutes' : `Bring all ${STARS} stars to the village tree`);
+    sound.play('calm');
+  } else {
+    home = STARS;
+    aurora = true;
+    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost', ghost: records.ghost, seed: 7 + Math.floor(Math.random() * 1000), ...tank });
+    sound.play('race');
+  }
+  document.body.classList.remove('danger');
+  world.snap(game.player);
+  world.stars.flights = [];
+  if (!aurora) world.aurora = 0;
+  loop.paused = false;
+  show('play');
+}
+
+/** Second half of Christmas Eve: the stars at home decide place and boost. */
+function lineUp(stars) {
+  start('race', headStart(stars));
+  mode = 'eve-race';
+  home = stars;
+  aurora = stars === STARS;
+}
+
+function toMenu() {
+  mode = 'eve';
+  game = new Hunt(world.valley);
+  home = 12;
+  aurora = true;
+  loop.paused = false;
+  sound.play('calm');
+  fillMenu();
+  show('menu');
+}
+
+const rows = (list) => { $('result-rows').replaceChildren(...list.map(([k, v]) => { const d = document.createElement('div'); const [a, b] = [document.createElement('dt'), document.createElement('dd')]; a.textContent = k; b.textContent = v; d.append(a, b); return d; })); };
+
+function finish(e) {
+  const title = $('result-title');
+  const text = $('result-text');
+  const next = $('next');
+  const store = () => save('records', records);
+  if (game.kind === 'hunt' && mode === 'eve') {
+    const { slot, tank } = headStart(e.home);
+    title.textContent = e.home === STARS ? 'Every star is home' : `${e.home} ${e.home === 1 ? 'star' : 'stars'} home`;
+    text.textContent = 'The village has light again. Now the sleighs line up for the race: the last one at every gate is out.';
+    rows([['Your place on the grid', nth(slot + 1)], ['Boost at the start', `${Math.round(tank * 100)}%`]]);
+    next.textContent = 'Line up';
+    next.onclick = () => lineUp(e.home);
+    if (e.home > (records.eve ?? -1)) { records.eve = e.home; store(); }
+  } else if (game.kind === 'hunt') {
+    const day = String(daySeed());
+    const best = records.hunt.day === day ? records.hunt.time : Infinity;
+    if (e.time < best) { records.hunt = { day, time: e.time }; store(); }
+    title.textContent = e.medal === 'finished' ? 'The sky is whole again' : `${e.medal[0].toUpperCase()}${e.medal.slice(1)} medal`;
+    text.textContent = 'All twelve stars are home. Tomorrow they fall somewhere else.';
+    rows([['Your time', formatTime(e.time)], ['Best today', formatTime(Math.min(best, e.time))], ['Gold', clock(game.medals.gold)], ['Silver', clock(game.medals.silver)], ['Bronze', clock(game.medals.bronze)]]);
+    next.textContent = 'Again';
+    next.onclick = () => start('hunt');
+  } else if (game.kind === 'race') {
+    title.textContent = e.reached ? (e.place === 1 ? 'You won the race' : `${nth(e.place)} place`) : `Out in ${nth(e.place)} place`;
+    text.textContent = e.reached ? (e.place === 1 ? 'The whole village cheers for you.' : 'You are one of the three who reached the finish.') : 'You were the last one at the gate. Drift through the corners and save the boost for the metres before a gate.';
+    if (!records.race || e.place < records.race) { records.race = e.place; store(); }
+    rows([['Rivals', LEVELS[settings.level]], ['Time', formatTime(e.time)], ['Best place', nth(records.race)]]);
+    next.textContent = 'Race again';
+    const again = mode;
+    next.onclick = () => { if (again === 'eve-race') lineUp(home); else start('race'); };
+  } else {
+    const old = records.ghost?.time;
+    if (e.better) { records.ghost = { time: e.time, trace: game.trace }; store(); }
+    title.textContent = !old ? 'First lap saved' : e.better ? 'New best lap' : 'The ghost was faster';
+    text.textContent = e.better ? 'Your ghost now drives this lap.' : 'Try again: your best lap drives beside you.';
+    rows([['Your lap', formatTime(e.time)], ['Best lap', formatTime(records.ghost.time)], ...(old ? [['Difference', `${e.time < old ? '−' : '+'}${Math.abs(e.time - old).toFixed(2)} s`]] : [])]);
+    next.textContent = 'Next lap';
+    next.onclick = () => start('ghost');
+  }
+  setTimeout(() => { if (screen === 'play' && game.done) show('done'); }, game.kind === 'hunt' && e.home ? 2600 : 1500);
+}
+
+function handle(e) {
+  sound.event(e);
+  if (e.type === 'pick') hud.say(e.count === CARRY ? 'Sleigh is full. Off to the village tree!' : `Star on board, ${e.count} of ${CARRY}`, 'gold');
+  else if (e.type === 'spill') { hud.say('A star fell off!', 'red'); }
+  else if (e.type === 'deliver') {
+    home = e.home;
+    aurora = home === STARS;
+    world.stars.launch(e.stars.length);
+    hud.say(`${e.stars.length === 1 ? 'One star' : `${e.stars.length} stars`} back in the sky`, 'gold');
+  } else if (e.type === 'count') hud.count(String(e.n));
+  else if (e.type === 'go') hud.count('Go!');
+  else if (e.type === 'out' && e.id !== 0) hud.say(`${e.name} is out, ${e.left} left`);
+  else if (e.type === 'reset') { world.snap(game.player); }
+  else if (e.type === 'finish') finish(e);
+}
+
+const loop = new FixedLoop({
+  step(dt) {
+    if (screen === 'menu' || !game) return;
+    for (const s of game.sleighs) s.before = { x: s.x, y: s.y, z: s.z, h: s.h };
+    const wish = screen === 'play' && !game.done ? (auto ? game.auto() : input.read()) : { ...REST, brake: game.kind === 'hunt' ? 1 : 0 };
+    if (game.done && game.player.speed < 0.5) wish.brake = 0;
+    game.step(dt, wish);
+    const p = game.player;
+    if (p.landed) { p.landedNow = 1; if (p.landed > 0.4) world.shake = Math.max(world.shake, 0.45); }
+    if (p.released) { sound.event({ type: 'push' }); hud.say(p.released === 2 ? 'Perfect drift!' : 'Drift push'); }
+    if (p.hit > 5) { world.shake = Math.min(1, p.hit / 14); sound.event({ type: 'hit' }); }
+    if (game.events.length) for (const e of game.events.splice(0)) handle(e);
+  },
+  render(alpha, dt) {
+    if (!game) return;
+    world.draw(game, screen === 'pause' ? 1 : alpha, screen === 'pause' ? 0 : dt, { screen, home, aurora });
+    if (screen === 'play') hud.update(game, home, world.yaw);
+    const p = game.player;
+    sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play' });
+    if (settings.quality === 'auto') watchSpeed(dt);
+  },
+});
+
+// Auto: starts high and gives up resolution first, then the glow, when frames take too long.
+const pace = { sum: 0, n: 0 };
+function watchSpeed(dt) {
+  if (document.hidden || dt >= 0.1 && pace.n === 0) return;
+  pace.sum += dt;
+  if (++pace.n < 90) return;
+  const mean = pace.sum / pace.n;
+  Object.assign(pace, { sum: 0, n: 0 });
+  if (mean < 0.0215) return;
+  if (world.ratio > 0.8) { world.ratio = Math.max(0.75, world.ratio * 0.82); world.resize(); } else if (world.quality === 'high') world.setQuality('low');
+}
+
+function applyQuality() {
+  const small = matchMedia('(pointer: coarse)').matches;
+  world.setQuality(settings.quality === 'auto' ? (small ? 'low' : 'high') : settings.quality);
+}
+
+function fillMenu() {
+  $('set-level').textContent = `Rivals: ${LEVELS[settings.level]}`;
+  $('set-quality').textContent = `Graphics: ${QUALITY[settings.quality]}`;
+  $('set-sound').textContent = `Sound: ${settings.muted ? 'off' : 'on'}`;
+  $('best-eve').textContent = records.eve === null ? 'Collect, then race' : `Best: ${records.eve} stars`;
+  $('best-hunt').textContent = records.hunt.day === String(daySeed()) ? `Today: ${formatTime(records.hunt.time)}` : 'New places every day';
+  $('best-race').textContent = records.race ? `Best: ${nth(records.race)} place` : 'Eight sleighs, three finish';
+  $('best-ghost').textContent = records.ghost ? `Best: ${formatTime(records.ghost.time)}` : 'Against your own best lap';
+}
+
+const turn = (key, list) => { const names = Object.keys(list); settings[key] = names[(names.indexOf(settings[key]) + 1) % names.length]; save('settings', settings); fillMenu(); };
+const mute = () => { settings.muted = !settings.muted; save('settings', settings); sound.wake(); sound.setMuted(settings.muted); fillMenu(); };
+const pause = () => {
+  if (screen === 'play' && !game.done) { loop.paused = true; show('pause'); } else if (screen === 'pause') { loop.paused = false; show('play'); }
+};
+
+function act(name) {
+  if (name === 'mute') mute();
+  else if (name === 'pause') pause();
+  else if (name === 'reset' && screen === 'play' && !game.done && !(game.time < 0)) game.reset();
+  else if (name === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+}
+
+async function boot() {
+  try {
+    const pictures = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; });
+    await document.fonts?.load('700 58px "Grenze Gotisch"').catch(() => {});
+    const valley = new Valley();
+    world = new World($('view'), valley, pictures);
+    hud = new Hud(valley);
+  } catch (error) {
+    console.error(error);
+    $('load-text').textContent = 'The game could not start. It needs a browser with WebGL 2; reloading the page often helps.';
+    return;
+  }
+  applyQuality();
+  input = new Input($('touch'), act, () => screen === 'play');
+  for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => start(b.dataset.start);
+  $('set-level').onclick = () => turn('level', LEVELS);
+  $('set-quality').onclick = () => { turn('quality', QUALITY); applyQuality(); };
+  $('set-sound').onclick = mute;
+  $('resume').onclick = $('pause').onclick = pause;
+  $('restart').onclick = () => (mode === 'eve-race' ? lineUp(home) : start(mode));
+  for (const id of ['quit', 'leave']) $(id).onclick = toMenu;
+  addEventListener('resize', () => world.resize());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
+  $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+  toMenu();
+  loop.start();
+}
+
+// For the checks in tools/check.
+globalThis.STARFALL = { get game() { return game; }, get world() { return world; }, get screen() { return screen; }, start, lineUp, toMenu, loop, set auto(v) { auto = v; }, set home(v) { home = v; } };
+
+boot();

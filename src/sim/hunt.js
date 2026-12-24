@@ -8,6 +8,7 @@ import { DROP } from './valley.js';
 
 export const STARS = 12;
 export const CARRY = 4;
+export const EVENING = 180; // seconds before the race on Christmas Eve
 export const CRASH = 11; // m/s into something solid
 
 /** Same day, same sky for everybody: 20261224 for 24 December 2026. */
@@ -48,14 +49,15 @@ export function parDistance(stars) {
 }
 
 export class Hunt {
-  constructor(valley, { seed = daySeed() } = {}) {
+  constructor(valley, { seed = daySeed(), limit = null } = {}) {
     this.kind = 'hunt';
     this.valley = valley;
     this.seed = seed;
+    this.limit = limit;
     this.stars = scatterStars(valley, seed);
     const par = parDistance(this.stars);
     this.medals = { gold: par / 15.5, silver: par / 12, bronze: par / 8 };
-    this.player = new Sleigh(valley).place(0, -20, Math.PI);
+    this.player = new Sleigh(valley).place(0, -35, Math.PI);
     this.sleighs = [this.player];
     this.time = 0;
     this.home = 0;
@@ -72,6 +74,7 @@ export class Hunt {
     p.step(dt, input);
     if (this.done) return;
     this.time += dt;
+    if (this.limit && this.time >= this.limit) { this.#end(); return; }
     const carried = this.carried;
     for (const s of this.stars) {
       s.wait = Math.max(0, (s.wait ?? 0) - dt);
@@ -94,12 +97,24 @@ export class Hunt {
       }
       this.events.push({ type: 'deliver', stars: [...carried], home: this.home });
       p.tank = 1;
-      if (this.home === STARS) {
-        this.done = true;
-        this.events.push({ type: 'finish', time: this.time, medal: this.medalFor(this.time) });
-      }
+      if (this.home === STARS) this.#end();
     }
     p.load = this.carried.length;
+  }
+
+  #end() {
+    this.done = true;
+    this.events.push({ type: 'finish', time: this.time, home: this.home, medal: this.home === STARS ? this.medalFor(this.time) : null });
+  }
+
+  /** Back to the nearest point of the trail, for a player who is lost. */
+  reset() {
+    const p = this.player;
+    const at = this.valley.trail(this.valley.nearest(p.x, p.z).s);
+    const { tank, load } = p;
+    p.place(at.x, at.z, at.h);
+    Object.assign(p, { tank, load });
+    this.events.push({ type: 'reset' });
   }
 
   #beside(p) {

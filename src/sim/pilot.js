@@ -36,5 +36,9 @@ export function headFor(sleigh, x, z) {
   const turn = wrapAngle(way - sleigh.h);
   const far = Math.hypot(x - sleigh.x, z - sleigh.z);
   const slow = Math.abs(turn) > 0.9 && sleigh.speed > 9;
+  // Against a tree: back off for a moment while turning.
+  sleigh.stuck = Math.abs(sleigh.speed) < 1.2 ? (sleigh.stuck ?? 0) + 1 : Math.max(0, (sleigh.stuck ?? 0) - 1);
+  if (sleigh.stuck > 90) { sleigh.back = 130; sleigh.side = -(sleigh.side ?? 1); }
+  if (sleigh.back > 0) { sleigh.back--; sleigh.stuck = 0; return { steer: 0.8 * sleigh.side, gas: 0, brake: 1, drift: false, boost: false }; }
   return { steer: clamp(turn * 2.4, -1, 1), gas: slow || (far < 22 && sleigh.speed > 14) ? 0 : 1, brake: slow ? 1 : 0, drift: false, boost: false };
 }

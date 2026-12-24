@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers, static files only. .assetsignore keeps docs, tests and tools out.
+  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
+  "name": "starfall-sleigh",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "." },
+  "previews": {}
+}

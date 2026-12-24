@@ -70,8 +70,9 @@ export class Sleigh {
       const total = Math.hypot(ahead, left);
       if (ahead > 0 && !input.brake) ahead = Math.max(ahead, Math.sqrt(Math.max(0, total * total - kept * kept)) * (1 - 0.1 * dt * (this.drifting ? 3 : 1)));
       left = kept;
-      const agile = saturate(Math.abs(ahead) / 5) * (1 - 0.3 * saturate(ahead / 36));
-      this.h = wrapAngle(this.h + this.steer * agile * (this.drifting ? 2.35 : 1.62) * Math.sign(ahead || 1) * dt);
+      // The animals can also turn on the spot, so nobody stays stuck with the nose against a tree.
+      const agile = Math.max(0.42, saturate(Math.abs(ahead) / 5)) * (1 - 0.3 * saturate(ahead / 36));
+      this.h = wrapAngle(this.h + this.steer * agile * (this.drifting ? 2.35 : 1.62) * (ahead < -0.5 ? -1 : 1) * dt);
     } else this.h = wrapAngle(this.h + this.steer * 0.7 * dt);
 
     this.vx = ahead * sin + left * cos;

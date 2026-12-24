@@ -1,0 +1,206 @@
+// Everything that is drawn. Reads the game, never changes it.
+
+import * as THREE from 'three';
+import { clamp, damp, lerp, lerpAngle } from '../core/math.js';
+import { Shards, Snowfall, Spray, Stars, Tracks, markTrail } from './effects.js';
+import { buildGround } from './ground.js';
+import { Pipeline } from './pipeline.js';
+import { placeRocks } from './rocks.js';
+import { Sky } from './sky.js';
+import { Fleet } from './sleighs.js';
+import { plantTrees } from './trees.js';
+import { glowSprite, Village } from './village.js';
+
+const COLORS = ['#b8202c', '#2f7d4f', '#3a63b5', '#c9ced8', '#c4762a', '#6b3fa0', '#d3b04a', '#2b8b93'];
+
+export class World {
+  constructor(canvas, valley, pictures) {
+    this.valley = valley;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2('#101a35', 0.0031);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 3200);
+    this.clock = { value: 0 };
+    const sprite = glowSprite();
+    this.scene.add(new THREE.HemisphereLight('#7f9ae0', '#39476e', 1.15));
+    this.sun = new THREE.DirectionalLight('#b9ccff', 1.75);
+    this.sun.castShadow = true;
+    Object.assign(this.sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 260 });
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.05;
+    this.scene.add(this.sun, this.sun.target);
+    this.lantern = new THREE.PointLight('#ffb366', 13, 24, 1.6);
+    this.scene.add(this.lantern);
+
+    this.sky = new Sky(this.scene, pictures['sky-milkyway']);
+    this.sky.addMountains(this.scene, pictures.range);
+    this.village = new Village(this.scene, valley, pictures, this.clock, sprite);
+    buildGround(this.scene, valley, pictures.cliff, this.village.lampData);
+    plantTrees(this.scene, valley.trees, pictures, this.clock);
+    placeRocks(this.scene, valley.rocks, pictures.cliff);
+    this.trailLights = markTrail(this.scene, valley, sprite);
+    this.fleet = new Fleet(this.scene, 8);
+    COLORS.forEach((c, i) => this.fleet.tint(i, c));
+    this.ghost = new Fleet(this.scene, 1, true);
+    this.ghost.tint(0, '#9fc4ff');
+    this.ghost.show(0);
+    this.tracks = new Tracks(this.scene, 8);
+    this.spray = new Spray(this.scene, sprite);
+    this.snow = new Snowfall(this.scene, sprite, 3200);
+    this.stars = new Stars(this.scene, sprite);
+    this.shards = new Shards(this.scene);
+    this.shownHome = 0;
+    this.aurora = 0;
+    this.shake = 0;
+    this.blur = 0;
+    this.eye = new THREE.Vector3(0, 12, 60);
+    this.look = new THREE.Vector3(0, 6, 0);
+    this.yaw = 0;
+    this.pipeline = new Pipeline(this.renderer, this.scene, this.camera, { samples: 4 });
+    this.setQuality('high');
+  }
+
+  setQuality(id) {
+    this.quality = id;
+    this.ratio = Math.min(globalThis.devicePixelRatio || 1, id === 'high' ? 1.6 : 1);
+    this.sun.shadow.mapSize.setScalar(id === 'high' ? 2048 : 1024);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.resize();
+  }
+
+  resize() {
+    const [w, h] = [innerWidth, innerHeight];
+    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setSize(w, h, false);
+    this.pipeline.setSize(w, h, this.ratio);
+    this.pipeline.grade.uniforms.uAspect.value = w / h;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Straight behind the player, without a swing. */
+  snap(sleigh) {
+    this.yaw = sleigh.h;
+    this.jump = true;
+    this.tracks.clear();
+  }
+
+  draw(game, alpha, dt, { screen, home, aurora }) {
+    const time = (this.clock.value += dt);
+    this.shownHome = home < this.shownHome ? home : damp(this.shownHome, home, 0.9, dt);
+    this.aurora = damp(this.aurora, aurora ? 1 : 0, 0.5, dt);
+    this.sky.update(time, this.shownHome / 12, this.aurora);
+    this.village.update(time, dt, home, this.camera);
+
+    const racers = game.racers ?? [{ id: 0, sleigh: game.player }];
+    let me = null;
+    this.fleet.show(8);
+    for (let i = 0; i < 8; i++) {
+      const r = racers[i];
+      const s = r?.sleigh;
+      if (!s || (r.out && r.id !== 0)) { this.fleet.set(i, { x: 0, y: -80, z: 0, h: 0, speed: 0, gait: 0, air: 1 }, this.valley, dt); continue; }
+      const b = s.before ?? s;
+      const pose = { x: lerp(b.x, s.x, alpha), y: lerp(b.y, s.y, alpha), z: lerp(b.z, s.z, alpha), h: lerpAngle(b.h, s.h, alpha), steer: s.steer, speed: Math.abs(s.speed), gait: s.gait, air: s.air, vy: s.vy };
+      if (i === 0) me = pose;
+      this.fleet.set(i, pose, this.valley, dt);
+      if (screen !== 'menu') this.tracks.lay(i, pose, this.valley);
+      this.#throwSnow(s, pose, dt, i === 0);
+    }
+    this.fleet.commit();
+    const g = game.ghostAt?.();
+    this.ghost.show(g && game.time > 0 ? 1 : 0);
+    if (g) {
+      const speed = this.ghostLast ? Math.hypot(g[0] - this.ghostLast[0], g[2] - this.ghostLast[2]) / Math.max(dt, 0.001) : 0;
+      this.ghostGait = (this.ghostGait ?? 0) + Math.min(40, speed) * dt;
+      this.ghost.set(0, { x: g[0], y: g[1], z: g[2], h: g[3], speed: Math.min(30, speed), gait: this.ghostGait, air: 0 }, this.valley, dt);
+      this.ghost.commit();
+      this.ghostLast = g;
+    }
+    this.stars.update(time, dt, game.stars, me, this.spray);
+    this.shards.update(time, game.shards);
+    this.spray.update(dt);
+    this.snow.uniforms.uTime.value = time;
+    this.trailLights.uniforms.uTime.value = time;
+
+    this.#film(game, me, dt, screen, time);
+    this.lantern.position.set(me.x + Math.sin(me.h) * 2.4, me.y + 2.1, me.z + Math.cos(me.h) * 2.4);
+    this.sun.target.position.set(me.x + Math.sin(me.h) * 18, me.y, me.z + Math.cos(me.h) * 18);
+    if (screen === 'menu') this.sun.target.position.set(0, 0, 0);
+    this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(62, 88, -54));
+
+    const tall = this.renderer.domElement.height;
+    for (const u of [this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
+    if (this.quality === 'low') {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      this.pipeline.grade.uniforms.uBlur.value = this.blur;
+      this.pipeline.render(dt);
+    }
+  }
+
+  #throwSnow(s, pose, dt, mine) {
+    if (pose.air > 0) return;
+    if (s.landedNow) {
+      for (let k = 0; k < (mine ? 26 : 8); k++) { const a = Math.random() * 6.28; this.spray.emit(pose.x + Math.cos(a), pose.y + 0.2, pose.z + Math.sin(a), Math.cos(a) * 5, 2 + Math.random() * 3, Math.sin(a) * 5, { size: 0.9 }); }
+      s.landedNow = 0;
+    }
+    const rate = (Math.max(0, pose.speed - 6) * 0.9 + Math.abs(s.slip) * 5) * (mine ? 1 : 0.35);
+    s.puff = (s.puff ?? 0) + rate * dt;
+    while (s.puff > 1) {
+      s.puff--;
+      const side = Math.random() < 0.5 ? -0.6 : 0.6;
+      const [sin, cos] = [Math.sin(pose.h), Math.cos(pose.h)];
+      const back = -1.2 - Math.random() * 0.6;
+      const push = -s.slip * 0.4 + side * 1.6;
+      const hot = s.push > 0 || s.boosting;
+      this.spray.emit(pose.x + sin * back + cos * side, pose.y + 0.15, pose.z + cos * back - sin * side, s.vx * 0.35 + cos * push, 1.4 + Math.random() * 1.8, s.vz * 0.35 - sin * push, { life: 0.5 + Math.random() * 0.4, size: 0.5 + Math.random() * 0.5, color: hot && Math.random() < 0.6 ? [2.4, 1.3, 0.45] : undefined });
+    }
+  }
+
+  #film(game, me, dt, screen, time) {
+    const { eye, look } = this;
+    let fov = 60;
+    if (screen === 'menu') {
+      const a = time * 0.045 + 2.6;
+      eye.set(Math.sin(a) * 31, 7.5, Math.cos(a) * 31);
+      look.set(-Math.sin(a) * 12, 13.5, -Math.cos(a) * 12);
+      this.blur = 0;
+    } else {
+      const s = game.player;
+      const fast = clamp(me.speed / 36, 0, 1);
+      // Follows the way the sleigh really goes, so a drift is seen from the side.
+      const course = me.speed > 5 && !(s.speed < 0) ? Math.atan2(s.vx, s.vz) : me.h;
+      const goal = lerpAngle(me.h, course, 0.45);
+      this.yaw = this.jump ? me.h : lerpAngle(this.yaw, goal, 1 - Math.exp(-5.5 * dt));
+      const narrow = innerWidth < innerHeight ? 1.35 : 1;
+      const back = (7.6 + fast * 1.6) * narrow;
+      const want = new THREE.Vector3(me.x - Math.sin(this.yaw) * back, me.y + 3.9 * narrow, me.z - Math.cos(this.yaw) * back);
+      want.y = Math.max(want.y, this.valley.heightAt(want.x, want.z) + 1.7);
+      eye.x = want.x;
+      eye.z = want.z;
+      eye.y = this.jump ? want.y : damp(eye.y, want.y, 9, dt);
+      this.shake = Math.max(0, this.shake - dt * 2.4);
+      const q = this.shake ** 2 * 0.5;
+      const target = new THREE.Vector3(me.x + Math.sin(this.yaw) * 9, me.y + 3.5, me.z + Math.cos(this.yaw) * 9);
+      if (this.jump) look.copy(target); else { look.x = target.x; look.z = target.z; look.y = damp(look.y, target.y, 9, dt); }
+      look.x += (Math.random() - 0.5) * q;
+      look.y += (Math.random() - 0.5) * q;
+      const hot = s.boosting || s.push > 0;
+      fov = 58 + fast * 12 + (hot ? 7 : 0);
+      this.blur = damp(this.blur, hot ? 0.13 : fast * 0.035, 5, dt);
+      this.jump = false;
+    }
+    if (screen === 'done' && game.home === 12) { eye.y += 1.5; look.y += 6; }
+    this.camera.fov = damp(this.camera.fov, fov, 4, dt);
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(eye);
+    this.camera.lookAt(look);
+  }
+}
