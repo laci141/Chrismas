@@ -27,7 +27,7 @@ export class Hud {
     if (this.last.kind !== game.kind) { this.last.kind = game.kind; document.body.dataset.kind = game.kind; }
     this.#text('speed', String(Math.round(Math.abs(p.speed) * 3.6)));
     const tank = Math.round(p.tank * 100);
-    if (this.last.tank !== tank) { this.last.tank = tank; $('tank').style.transform = `scaleX(${tank / 100})`; }
+    if (this.last.tank !== tank) { this.last.tank = tank; $('tank').style.transform = `scaleX(${tank / 100})`; document.body.classList.toggle('empty', tank < 2); }
     const charge = p.charge > 1.6 ? 2 : p.charge > 0.7 ? 1 : 0;
     if (this.last.charge !== charge) { this.last.charge = charge; $('boost').dataset.charge = charge; }
 

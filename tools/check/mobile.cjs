@@ -1,6 +1,6 @@
 // The game in the hand. Usage: node tools/check/mobile.cjs [out folder]
 //   menu and panels on a lying phone with its address bar, a turn of the phone during a race, thumbs that slip,
-//   the FPS display, and how much "Low" may draw. Frame times are not judged: there is no graphics card here.
+//   gas and boost only when pressed, the FPS display, and how much "Low" may draw. Frame times are not judged: there is no graphics card here.
 const assert = require('node:assert/strict');
 const { open } = require('./lib.cjs');
 
@@ -44,7 +44,11 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   await page.reload();
   await page.waitForFunction(() => globalThis.STARFALL?.screen === 'menu', null, { timeout: 45000 });
   await page.tap('[data-start=race]');
-  await page.waitForFunction(() => /^\d+ fps/.test(document.getElementById('fps').textContent) && STARFALL.game.player.speed > 6, null, { timeout: 40000 });
+  // Nothing pressed: the sleigh stays where it is, although the race has begun.
+  await page.waitForFunction(() => STARFALL.game.time > 2.6, null, { timeout: 60000 });
+  assert.ok(await page.evaluate(() => Math.abs(STARFALL.game.player.speed)) < 0.1, 'the sleigh waits for the gas');
+  assert.equal(await page.textContent('#toast'), 'Hold Gas to drive');
+  await page.waitForFunction(() => /^\d+ fps/.test(document.getElementById('fps').textContent), null, { timeout: 9000 });
   assert.deepEqual(await clashes(page), [], 'standing');
 
   // The phone is turned in the middle of a race.
@@ -55,18 +59,35 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   // Thumbs: on the arrow, beside it, gently, and with the other thumb on Boost at the same time.
   const middle = await page.evaluate(() => { const r = document.querySelector('.pad.left').getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
   const [cx, cy] = middle;
-  const until = (test) => page.waitForFunction(test, null, { timeout: 8000 });
-  await touch('touchStart', [cx - 40, cy]);
+  const until = (test) => page.waitForFunction(test, null, { timeout: 20000 });
+  const button = async (name) => { const r = await page.locator(`[data-hold=${name}]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const [gas, boost] = [await button('gas'), await button('boost')];
+  const tank = () => page.evaluate(() => STARFALL.game.player.tank);
+  await touch('touchStart', gas);
+  await until(() => STARFALL.game.player.speed > 12);
+  const full = await tank();
+  await page.waitForTimeout(500);
+  assert.ok(await tank() >= full, 'gas alone costs no boost');
+  await touch('touchMove', boost); // the thumb slides over
+  await until(() => STARFALL.game.player.boosting);
+  await page.evaluate(() => { STARFALL.game.player.tank = 0; });
+  await until(() => document.body.classList.contains('empty') && !STARFALL.game.player.boosting);
+  await touch('touchEnd');
+  await touch('touchStart', boost);
+  await until(() => document.getElementById('toast').textContent.startsWith('Boost is empty'));
+  await touch('touchEnd');
+  await until(() => Math.abs(STARFALL.game.player.speed) < 0.1); // lets go: stops and stays
+  await page.evaluate(() => { STARFALL.game.player.tank = 1; });
+  await touch('touchStart', [cx - 40, cy], gas);
   await until(() => STARFALL.game.player.steer > 0.8);
-  await touch('touchMove', [cx - 40, cy - 60]);
+  await touch('touchMove', [cx - 40, cy - 60], gas);
   await page.waitForTimeout(700);
   assert.ok(await steer() > 0.8, 'a thumb that slips off the arrow still steers');
-  await touch('touchMove', [cx + 16, cy - 60]);
+  await touch('touchMove', [cx + 16, cy - 60], gas);
   await until(() => STARFALL.game.player.steer < -0.15);
   await page.waitForTimeout(500);
   assert.ok(await steer() > -0.5, 'a small way steers gently');
-  const boost = await page.locator('[data-hold=boost]').boundingBox();
-  await touch('touchStart', [cx + 16, cy - 60], [boost.x + 30, boost.y + 30]);
+  await touch('touchMove', [cx + 16, cy - 60], boost);
   await until(() => STARFALL.game.player.boosting);
   assert.ok(await steer() < -0.15, 'both thumbs work together');
   await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-race-lying.png` });

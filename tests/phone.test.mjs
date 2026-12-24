@@ -6,6 +6,7 @@ import { clamp, createRng, wrapAngle } from '../src/core/math.js';
 import { Pace } from '../src/core/pace.js';
 import { steady } from '../src/sim/pilot.js';
 import { Race } from '../src/sim/race.js';
+import { REST, Sleigh } from '../src/sim/sleigh.js';
 import { TRAIL_HALF, Valley } from '../src/sim/valley.js';
 
 const DT = 1 / 120;
@@ -58,6 +59,21 @@ test('the thumb steers gently near the middle and fully outside', () => {
   assert.ok(wheel(-15) > 0.1 && wheel(-15) < 0.5, 'left is positive');
   assert.equal(wheel(15), -wheel(-15));
   assert.equal(wheel(300), -1);
+});
+
+test('a thumb off the gas stops the sleigh and holds it on every slope', () => {
+  const off = { ...REST, brake: 0.3 };
+  for (let s = 0; s < valley.length; s += 20) {
+    const at = valley.trail(s);
+    const still = new Sleigh(valley).place(at.x, at.z, at.h);
+    for (let n = 0; n < 360; n++) still.step(DT, off);
+    assert.ok(Math.hypot(still.x - at.x, still.z - at.z) < 0.2, `rolls away at ${s}`);
+  }
+  const at = valley.trail(0);
+  const quick = Object.assign(new Sleigh(valley).place(at.x, at.z, at.h), { vx: 27 * Math.sin(at.h), vz: 27 * Math.cos(at.h) });
+  let t = 0;
+  for (; t < 9 && quick.speed > 0.1; t += DT) quick.step(DT, off);
+  assert.ok(t > 1.5 && t < 5, `stops in ${t.toFixed(1)} s`);
 });
 
 function drive(frame, steps = 9) {

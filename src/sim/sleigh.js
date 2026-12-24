@@ -62,7 +62,9 @@ export class Sleigh {
       const gas = fast ? 1 : input.gas;
       if (ahead < top) ahead += Math.min(top - ahead, pull * gas * Math.max(0.12, 1 - (ahead / top) ** 2) * dt);
       else ahead -= (ahead - top) * (this.slow ? 2.4 : 0.9) * dt;
-      if (input.brake) ahead = ahead > 0.2 ? Math.max(0, ahead - 24 * dt) : Math.max(-5, ahead - 7 * dt);
+      // A part of the brake only stops and holds, also on a slope; the full brake drives backwards after that.
+      if (input.brake && input.brake < 1) ahead = approach(ahead, 0, 24 * input.brake * dt);
+      else if (input.brake) ahead = ahead > 0.2 ? Math.max(0, ahead - 24 * dt) : Math.max(-5, ahead - 7 * dt);
       else if (!gas) ahead -= ahead * (0.28 + 0.25 * flat) * dt;
       const [gx, gz] = valley.slopeAt(this.x, this.z);
       ahead -= clamp((gx * sin + gz * cos) * 8.5, -5, 6.5) * dt;
@@ -70,7 +72,7 @@ export class Sleigh {
       const kept = left * Math.exp(-grip * dt);
       // Sideways speed is turned into forward speed, otherwise every corner would brake hard.
       const total = Math.hypot(ahead, left);
-      if (ahead > 0 && !input.brake) ahead = Math.max(ahead, Math.sqrt(Math.max(0, total * total - kept * kept)) * (1 - 0.1 * dt * (this.drifting ? 3 : 1)));
+      if (ahead > 0 && !(input.brake === 1)) ahead = Math.max(ahead, Math.sqrt(Math.max(0, total * total - kept * kept)) * (1 - 0.1 * dt * (this.drifting ? 3 : 1)));
       left = kept;
       // The animals can also turn on the spot, so nobody stays stuck with the nose against a tree.
       const agile = Math.max(0.42, saturate(Math.abs(ahead) / 5)) * (1 - 0.3 * saturate(ahead / 36));

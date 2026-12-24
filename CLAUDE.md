@@ -21,7 +21,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.
 - Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh, also its hits; the host drives the empty places and decides who is out (`netrace.js`). A new message type needs a line in both files. The field comes from the seed.
 - A ghost lap in a link (`#lap=`): bytes in `src/sim/duel.js`, panel in `src/ui/duel.js`. Raise `VERSION` when the trail or the format changes.
-- Phones: steering in `src/core/input.js` (`wheel`), help in races in `pilot.js` (`steady`). `src/core/pace.js` asks for a lighter picture, `LOW` in `world.js` holds the steps.
+- Phones: nothing drives by itself, `read()` turns a released gas into a part of the brake. Steering in `src/core/input.js` (`wheel`), help in races in `pilot.js` (`steady`). `src/core/pace.js` asks for a lighter picture, `LOW` in `world.js` holds the steps.
 - Things that stand in large numbers go through `Field` (`src/render/field.js`), which draws only what is in view. The sky is drawn last. On "Low" (`body.lite`) nothing over the moving picture may use `backdrop-filter`.
 - Map (`src/ui/map.js`): white trail, blue paths, green dashed shortcuts, pink way; only stars are yellow.
 - Models: `tools/build-models.py` from `raw/`, then `tools/make-light.mjs` for the light triangles of "Low". The joints of the legs stand twice, in that script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.

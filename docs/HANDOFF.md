@@ -90,6 +90,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Foltos piros kabát | A világos szürke szövet prémnek látszott | A maszk a szín melegségét is nézi, elmosva |
 | A tetőkön pikkelyes minta | A hófolt a kép széléről vett mintát | Egy tiszta hófolt mindegyikhez (`SNOW` a `buildings.js` fájlban) |
 | A karácsonyfa égői függőleges csíkokba álltak | A szögosztás és az öt szín együtt ismétlődött | Aranyszög (2,4 rad) |
+| Telefonon magától ment a szán, a Boost nem reagált | A gázt a játék adta, a lejtőn gurult, az üres Boost pedig nem szólt | `Gas` gomb, elengedve megáll és áll, az üres Boost halvány és kiírja |
 | Telefonon elengedte a kormányt | Ha a hüvelykujj 14 képponttal lecsúszott a gombról, a kormány nullára ugrott | Az ujj a felemelésig kormányoz, és arányosan (`wheel`) |
 | Fektetett telefonon kilógott a menü | Középre igazítva a teteje a képernyő fölé ment, és görgetni sem lehetett | Kéthasábos menü, `safe center`, `pan-y` |
 | Telefonon akadozott, `Low` mellett is | Képkockánként 642 ezer háromszög és 11 élő üvegelmosás; 10 FPS alatt a lassulásfigyelő nem indult el | `Field`, csempézett talaj, könnyű modellek, elmosás nélküli panelek, `Pace` |

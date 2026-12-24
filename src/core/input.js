@@ -6,6 +6,8 @@ const KEYS = {
 };
 const ONCE = { KeyR: 'reset', KeyM: 'mute', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyN: 'map' };
 
+const LET_GO = 0.3; // share of the brake when a thumb leaves the gas
+
 /** Thumb to steering: `dx` pixels right of the middle. A small way steers gently, the outer half of an arrow fully. */
 export function wheel(dx) {
   const far = Math.min(1, Math.max(0, Math.abs(dx) - 4) / 42);
@@ -75,7 +77,9 @@ export class Input {
 
   read() {
     const on = new Set([...[...this.down].map((c) => KEYS[c]), ...this.fingers.values()]);
-    const brake = on.has('brake') ? 1 : 0;
-    return { steer: this.wheel?.steer ?? (on.has('left') ? 1 : 0) - (on.has('right') ? 1 : 0), gas: on.has('gas') || (this.touch && !brake) ? 1 : 0, brake, drift: on.has('drift'), boost: on.has('boost') };
+    // One thumb has all the buttons on the right: Boost and Drift keep the speed, and nothing pressed means stop.
+    const gas = on.has('gas') || (this.touch && (on.has('boost') || on.has('drift'))) ? 1 : 0;
+    const brake = on.has('brake') ? 1 : this.touch && !gas ? LET_GO : 0;
+    return { steer: this.wheel?.steer ?? (on.has('left') ? 1 : 0) - (on.has('right') ? 1 : 0), gas: brake === 1 ? 0 : gas, brake, drift: on.has('drift'), boost: on.has('boost') };
   }
 }
