@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-24, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a telefonos javítás volt: kormány, elfordítás, sebesség, FPS-kijelző. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a telefonos javítás volt: kormány, `Gas` gomb, elfordítás, FPS-kijelző, fele sebesség, új helyek a térkép körül. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -44,7 +44,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Hógolyó ereje, ideje, távolsága, védettség utána | `SLOW`, `REACH`, `PEACE` a `src/sim/gifts.js` fájlban; a lassítás mértéke a `0.55` a `sleigh.js` fájlban |
 | Kék ajándék ideje, ajándéksorok száma, arany ajándék távolsága | `RUSH`, `ROWS`, `GOLD_AWAY` ugyanott |
 | Gépi ellenfelek ereje | `LEVELS` a `src/sim/race.js` fájlban |
-| Szán csúcssebessége | `TOP` a `src/sim/sleigh.js` fájlban |
+| Szán csúcssebessége | `TOP` a `src/sim/sleigh.js` fájlban, minden más követi (`PACE`); utána a `VERSION` emelkedjen a `duel.js` fájlban |
 | Karácsony este ideje | `EVENING` a `src/sim/hunt.js` fájlban |
 | Késés az online versenyben, ha ugrálnak a szánok | `LATE` a `src/sim/netrace.js` fájlban |
 | Feladatok és szánszínek | `POOL` és `PAINTS` a `src/sim/missions.js` fájlban |
@@ -76,7 +76,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 - **Átszínezhető részt szürkén kérj.** A vezető kabátja ezért vehet fel nyolc színt.
 - **Villogás:** legfeljebb 3 villanás másodpercenként a szabály (WCAG 2.3.1), a 3–30 közötti a veszélyes. Nálunk semmi nem villog: 1,5 mp felfénylés, 6 mp fény, 1,5 mp halványulás, 2 mp pihenő.
 - **Természetes láb:** a láb a földön egyenletesen húz hátra, a levegőben behajlik, és lassabban ér előre. Az ingaszerű lengés gépiesnek látszik. A hát hajlása is sokat számít.
-- **Online:** mindenki a saját szánját számolja, ezért a kormány sosem késik. A szerver csak továbbít. 20 bejövő üzenet számít egy kérésnek, így az ingyenes keretbe számítás szerint napi kb. 130 teli, 8 fős futam fér bele.
+- **Online:** mindenki a saját szánját számolja, ezért a kormány sosem késik. A szerver csak továbbít. 20 bejövő üzenet számít egy kérésnek, így az ingyenes keretbe számítás szerint napi kb. 65 teli, 8 fős futam fér bele.
 - **Új szabálynál az online versenyre is gondolni kell**, és a barátoknak frissíteniük kell az oldalt, mert a régi és az új változat nem érti egymást.
 
 ## 4. Megoldott hibák

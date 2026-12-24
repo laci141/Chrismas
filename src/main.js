@@ -15,7 +15,7 @@ import { NetRace } from './sim/netrace.js';
 import { headStart, Race } from './sim/race.js';
 import { Network } from './sim/network.js';
 import { steady } from './sim/pilot.js';
-import { REST } from './sim/sleigh.js';
+import { PACE, REST, TOP } from './sim/sleigh.js';
 import { Valley } from './sim/valley.js';
 import { Duel } from './ui/duel.js';
 import { Fps } from './ui/fps.js';
@@ -27,6 +27,8 @@ const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
 const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
 const settings = { level: 'keen', quality: 'auto', muted: false, fps: false, name: '', paint: 'Red', ...load('settings', {}) };
 const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
+// Times driven with quicker sleighs could never be beaten.
+if (records.top !== TOP) Object.assign(records, { top: TOP, ghost: null, hunt: {} });
 
 let screen = 'loading'; // loading, menu, room, invite, play, pause, done
 let mode = 'eve'; // eve, eve-race, hunt, race, ghost, duel, net
@@ -91,7 +93,7 @@ function findWay() {
   if (game?.kind !== 'hunt' || game.done) { way = null; return; }
   const carried = game.carried.length;
   const open = game.stars.filter((s) => s.state === 'fallen');
-  const goHome = carried === CARRY || !open.length || (carried && game.limit && game.limit - game.time < 25);
+  const goHome = carried === CARRY || !open.length || (carried && game.limit && game.limit - game.time < 40);
   way = network.way(game.player, goHome ? [{ x: 0, z: 0 }] : open);
 }
 
@@ -333,7 +335,7 @@ const loop = new FixedLoop({
     if (p.landed > 0.25) track({ type: 'flight' });
     if (p.released) {
       track({ type: 'drift', level: p.released }); sound.event({ type: 'push' }); hud.say(p.released === 2 ? 'Perfect drift!' : 'Drift push'); }
-    if (p.hit > 5) { world.shake = Math.min(1, p.hit / 14); sound.event({ type: 'hit' }); }
+    if (p.hit > 5 * PACE) { world.shake = Math.min(1, p.hit / (14 * PACE)); sound.event({ type: 'hit' }); }
     if (game.events.length) for (const e of game.events.splice(0)) handle(e);
   },
   render(alpha, dt, elapsed) {

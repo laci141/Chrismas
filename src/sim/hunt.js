@@ -4,13 +4,13 @@
 import { createRng } from '../core/math.js';
 import { Gifts, unwrap } from './gifts.js';
 import { headFor } from './pilot.js';
-import { Sleigh } from './sleigh.js';
+import { PACE, Sleigh } from './sleigh.js';
 import { DROP } from './valley.js';
 
 export const STARS = 12;
 export const CARRY = 4;
 export const EVENING = 180; // seconds before the race on Christmas Eve
-export const CRASH = 11; // m/s into something solid
+export const CRASH = 11 * PACE; // m/s into something solid
 
 /** Same day, same sky for everybody: 20261224 for 24 December 2026. */
 export const daySeed = (date = new Date()) => date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
@@ -53,7 +53,7 @@ export class Hunt {
     this.limit = limit;
     this.stars = scatterStars(valley, seed);
     const par = parDistance(this.stars);
-    this.medals = { gold: par / 15.5, silver: par / 12, bronze: par / 8 };
+    this.medals = { gold: par / (15.5 * PACE), silver: par / (12 * PACE), bronze: par / (8 * PACE) };
     this.player = new Sleigh(valley).place(0, -35, Math.PI);
     this.sleighs = [this.player];
     this.gifts = new Gifts(valley, { seed, kinds: ['turbo', 'rush'], paths: true });

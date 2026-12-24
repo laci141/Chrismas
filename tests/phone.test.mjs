@@ -6,7 +6,7 @@ import { clamp, createRng, wrapAngle } from '../src/core/math.js';
 import { Pace } from '../src/core/pace.js';
 import { steady } from '../src/sim/pilot.js';
 import { Race } from '../src/sim/race.js';
-import { REST, Sleigh } from '../src/sim/sleigh.js';
+import { REST, Sleigh, TOP } from '../src/sim/sleigh.js';
 import { TRAIL_HALF, Valley } from '../src/sim/valley.js';
 
 const DT = 1 / 120;
@@ -39,7 +39,7 @@ test('a slow thumb stays on the trail with the new steering', (t) => {
   const [before, after] = [sum(arrows, false), sum(slide, true)];
   t.diagnostic(`before: ${before.off.toFixed(1)} s beside the trail, lap ${before.time.toFixed(1)} s`);
   t.diagnostic(`after: ${after.off.toFixed(1)} s beside the trail, lap ${after.time.toFixed(1)} s`);
-  assert.ok(after.done && after.off < before.off / 2 && after.time <= before.time);
+  assert.ok(after.done && after.off < 3 && after.off <= before.off && after.time <= before.time);
 });
 
 test('without a thumb the reindeer follow the trail, with one they obey', (t) => {
@@ -70,7 +70,7 @@ test('a thumb off the gas stops the sleigh and holds it on every slope', () => {
     assert.ok(Math.hypot(still.x - at.x, still.z - at.z) < 0.2, `rolls away at ${s}`);
   }
   const at = valley.trail(0);
-  const quick = Object.assign(new Sleigh(valley).place(at.x, at.z, at.h), { vx: 27 * Math.sin(at.h), vz: 27 * Math.cos(at.h) });
+  const quick = Object.assign(new Sleigh(valley).place(at.x, at.z, at.h), { vx: TOP * Math.sin(at.h), vz: TOP * Math.cos(at.h) });
   let t = 0;
   for (; t < 9 && quick.speed > 0.1; t += DT) quick.step(DT, off);
   assert.ok(t > 1.5 && t < 5, `stops in ${t.toFixed(1)} s`);

@@ -2,6 +2,7 @@
 
 import { formatTime } from '../core/math.js';
 import { CARRY, STARS } from '../sim/hunt.js';
+import { PACE } from '../sim/sleigh.js';
 import { ValleyMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,7 +56,7 @@ export class Hud {
       const left = Math.max(0, Math.round(game.nextGate - game.racers[0].dist));
       const last = order.length > 3;
       this.#text('where', last ? `Last one out in ${left} m` : `Finish in ${left} m`);
-      const danger = last && game.place === order.length && left < 260;
+      const danger = last && game.place === order.length && left < 260 * PACE;
       if (this.last.danger !== danger) { this.last.danger = danger; document.body.classList.toggle('danger', danger); }
     } else {
       this.#text('big', formatTime(Math.max(0, game.time)).slice(0, -2));

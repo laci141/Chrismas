@@ -4,7 +4,7 @@
 import { clamp, createRng, mod } from '../core/math.js';
 import { Gifts, Snowballs, strike, targetOf, unwrap } from './gifts.js';
 import { followTrail } from './pilot.js';
-import { collide, REST, Sleigh } from './sleigh.js';
+import { collide, PACE, REST, Sleigh } from './sleigh.js';
 
 export const LAPS = 2;
 export const GATES = 3; // per lap
@@ -102,7 +102,7 @@ export class Race {
     const lane = clamp(r.base + Math.sin(r.dist * 0.013 + r.phase) * 2.4, -5.5, 5.5);
     r.lane += (lane - r.lane) * 0.01;
     // A little help for those behind the player, a little less haste for those far in front.
-    const gap = clamp((me.dist - r.dist) / 260, -0.055, 0.045);
+    const gap = clamp((me.dist - r.dist) / (260 * PACE), -0.055, 0.045);
     r.base0 ??= r.sleigh.power;
     r.sleigh.power = r.base0 + (r.id ? gap : 0);
     return followTrail(r.sleigh, mod(r.dist, this.valley.length), r.lane, r.temper);
@@ -114,7 +114,7 @@ export class Race {
     const at = this.valley.nearest(r.sleigh.x, r.sleigh.z, s);
     if (at.away < 30) {
       r.dist += mod(at.s - s + length / 2, length) - length / 2;
-      const stuck = this.time > 1 && Math.abs(r.sleigh.speed) < 1.5 && r.id > 0;
+      const stuck = this.time > 1 && Math.abs(r.sleigh.speed) < 1.5 * PACE && r.id > 0;
       r.lost = stuck ? r.lost + dt : 0;
     } else r.lost += dt;
     if (r.lost > 2.2) this.reset(r);
@@ -125,7 +125,7 @@ export class Race {
     const at = this.valley.trail(r.dist, clamp(r.lane ?? 0, -3, 3));
     const { tank, power } = r.sleigh;
     r.sleigh.place(at.x, at.z, at.h);
-    Object.assign(r.sleigh, { tank, power, vx: Math.sin(at.h) * 8, vz: Math.cos(at.h) * 8 });
+    Object.assign(r.sleigh, { tank, power, vx: Math.sin(at.h) * 8 * PACE, vz: Math.cos(at.h) * 8 * PACE });
     r.lost = 0;
     if (r.id === 0) this.events.push({ type: 'reset' });
   }

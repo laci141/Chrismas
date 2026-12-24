@@ -3,7 +3,7 @@
 
 import { RATE } from './race.js';
 
-const VERSION = 1;
+const VERSION = 2; // 2: slower sleighs
 const STEPS = [10, 20, 10, 40]; // parts of a metre, and of a radian
 const [SHORTEST, LONGEST] = [10, 900]; // seconds
 const MOST = 12000; // characters; a usual lap needs about 1200

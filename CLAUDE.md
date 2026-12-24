@@ -16,6 +16,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 
 - Heading `h` points along `(sin h, cos h)` in `(x, z)`; left is `(cos h, -sin h)`. Positive steer means left.
 - `src/sim` knows nothing about the browser. `Hunt` and `Race` report through `events`; `src/main.js` reads them.
+- Speed: change only `TOP` in `sleigh.js`. Everything that depends on speed is multiplied by `PACE`; new rules and pictures have to do the same. Then raise `VERSION` in `duel.js`.
 - `Valley.heightAt` uses exactly the triangles of the drawn ground. Change both together.
 - Anything solid goes in with `valley.addSolid`; trees, rocks and the golden present keep away from it. Ways come first: trees and rocks also keep away from the trail and from `valley.paths`.
 - `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.

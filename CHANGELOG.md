@@ -25,6 +25,8 @@
 
 ### Changed
 
+- Everybody drives at half of the former speed: about 49 km/h, 68 with boost. Bends, brakes, medals, crashes and snowballs follow it. Best laps and challenge links from before no longer count.
+- The next goal stands above the map and the speed below it, on every screen.
 - Phones have a Gas button: the sleigh drives only while Gas, Boost or Drift is held, and stops and stays when the thumb lets go. An empty Boost looks empty and says so.
 - Steering on a phone follows the thumb: near the middle gently, outside fully, anywhere in the lower left of the screen. In races the reindeer follow the trail while nobody steers.
 - "Low" draws about a third of the triangles in roughly half of the time (measured without a graphics card): only what is in view is drawn, sleighs and far trees are simpler, noise comes from a picture, and the panels over the moving picture no longer blur it.

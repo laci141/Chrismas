@@ -52,9 +52,14 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   assert.deepEqual(await clashes(page), [], 'standing');
 
   // The phone is turned in the middle of a race.
+  await page.setViewportSize({ width: 568, height: 260 });
+  await page.waitForTimeout(400);
+  assert.deepEqual(await clashes(page), [], 'small, lying');
   await page.setViewportSize(LYING);
   await page.waitForFunction(() => { const c = document.getElementById('view'); return Math.abs(c.width / c.height - c.clientWidth / c.clientHeight) < 0.02 && Math.abs(STARFALL.world.camera.aspect - 740 / 300) < 0.02; }, null, { timeout: 5000 });
   assert.deepEqual(await clashes(page), [], 'lying');
+  const [where, map, speed] = await page.evaluate(() => ['guide', 'mapbox', 'boost'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+  assert.ok(where < map && map < speed, 'the next goal above the map, the speed below it');
 
   // Thumbs: on the arrow, beside it, gently, and with the other thumb on Boost at the same time.
   const middle = await page.evaluate(() => { const r = document.querySelector('.pad.left').getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
@@ -64,7 +69,7 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   const [gas, boost] = [await button('gas'), await button('boost')];
   const tank = () => page.evaluate(() => STARFALL.game.player.tank);
   await touch('touchStart', gas);
-  await until(() => STARFALL.game.player.speed > 12);
+  await until(() => STARFALL.game.player.speed > 9);
   const full = await tank();
   await page.waitForTimeout(500);
   assert.ok(await tank() >= full, 'gas alone costs no boost');
@@ -112,6 +117,17 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   assert.deepEqual(await lost(page, '#paused'), [], 'pause');
   await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-pause-lying.png` });
   await page.tap('#quit');
+  await page.setViewportSize(STANDING);
+  await page.tap('[data-start=hunt]');
+  await page.waitForTimeout(900);
+  assert.deepEqual(await clashes(page), [], 'star hunt, standing');
+  await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-hunt-standing.png` });
+  // A best lap from the days of the quicker sleighs is gone, new ones stay.
+  await page.evaluate(() => localStorage.setItem('starfall-sleigh:records', JSON.stringify({ hunt: {}, eve: 7, ghost: { time: 60, trace: [[0, 0, 0, 0]] }, race: 2 })));
+  await page.reload();
+  await page.waitForFunction(() => globalThis.STARFALL?.screen === 'menu', null, { timeout: 45000 });
+  assert.equal(await page.textContent('#best-ghost'), 'Against your own best lap');
+  assert.equal(await page.textContent('#best-eve'), 'Best: 7 stars');
   await page.tap('#set-fps');
   assert.equal(await page.locator('#fps').isVisible(), false);
   return g.close();

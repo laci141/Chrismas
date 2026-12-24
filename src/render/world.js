@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { clamp, damp, lerp, lerpAngle, wrapAngle } from '../core/math.js';
+import { PACE } from '../sim/sleigh.js';
 import { burst, Guide, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
 import { buildGround } from './ground.js';
 import { Pipeline } from './pipeline.js';
@@ -246,7 +247,7 @@ export class World {
       for (let k = 0; k < (mine ? 26 : 8); k++) { const a = Math.random() * 6.28; this.spray.emit(pose.x + Math.cos(a), pose.y + 0.2, pose.z + Math.sin(a), Math.cos(a) * 5, 2 + Math.random() * 3, Math.sin(a) * 5, { size: 0.9 }); }
       s.landedNow = 0;
     }
-    const rate = (Math.max(0, pose.speed - 6) * 0.9 + Math.abs(s.slip) * 5) * (mine ? 1 : 0.35);
+    const rate = (Math.max(0, pose.speed / PACE - 6) * 0.6 + Math.abs(s.slip) * 5) * (mine ? 1 : 0.35);
     s.puff = (s.puff ?? 0) + rate * dt;
     while (s.puff > 1) {
       s.puff--;
@@ -269,9 +270,9 @@ export class World {
       this.blur = 0;
     } else {
       const s = game.player;
-      const fast = clamp(me.speed / 36, 0, 1);
+      const fast = clamp(me.speed / (36 * PACE), 0, 1);
       // Follows the way the sleigh really goes, so a drift is seen from the side.
-      const course = me.speed > 5 && !(s.speed < 0) ? Math.atan2(s.vx, s.vz) : me.h;
+      const course = me.speed > 5 * PACE && !(s.speed < 0) ? Math.atan2(s.vx, s.vz) : me.h;
       const goal = lerpAngle(me.h, course, 0.45);
       this.yaw = this.jump ? me.h : lerpAngle(this.yaw, goal, 1 - Math.exp(-5.5 * dt));
       const narrow = this.camera.aspect < 1 ? 1.35 : 1;

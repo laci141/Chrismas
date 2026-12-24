@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PACE } from '../sim/sleigh.js';
 import { giftGeometry } from './buildings.js';
 
 const SEAT = [0, 1.01, -0.57]; // where the driver sits in the sleigh
@@ -166,14 +167,14 @@ export class Fleet {
     const roll = flying ? 0 : Math.atan2(height(0, -0.7) - height(0, 0.7), 1.4);
     const k = Math.min(1, dt * (flying ? 4 : 14));
     t.pitch += (pitch - t.pitch) * k;
-    t.roll += (roll - (pose.steer ?? 0) * Math.min(1, pose.speed / 20) * 0.09 - t.roll) * k;
+    t.roll += (roll - (pose.steer ?? 0) * Math.min(1, pose.speed / (20 * PACE)) * 0.09 - t.roll) * k;
     t.swing += ((pose.steer ?? 0) * 0.2 - t.swing) * Math.min(1, dt * 7);
     object.position.set(pose.x, pose.y, pose.z);
     object.rotation.set(t.pitch, pose.h, -t.roll);
     object.updateMatrix();
     this.sleighs.setMatrixAt(i, object.matrix);
-    // Animals run faster mostly with longer strides: 1.5 a second in the trot, 2.7 at full speed.
-    const gallop = Math.min(1, Math.max(0, (pose.speed - 9) / 6));
+    // Animals run faster mostly with longer strides: about 1.4 a second in the trot, 1.7 at 50 km/h.
+    const gallop = Math.min(1, Math.max(0, (pose.speed / PACE - 9) / 6));
     t.stride = (t.stride + dt * Math.PI * 2 * (pose.speed < 0.3 ? 0 : 1.1 + Math.min(36, pose.speed) * 0.045)) % (Math.PI * 200);
     const gait = this.deer.geometry.attributes.aGait;
     for (const side of [0, 1]) {
@@ -186,7 +187,7 @@ export class Fleet {
       object.rotation.set(t.pitch, turn, 0);
       object.updateMatrix();
       this.deer.setMatrixAt(i * 2 + side, object.matrix);
-      gait.setXYZ(i * 2 + side, t.stride + side * 0.45, Math.min(1, pose.speed / 7) * (flying ? 0.55 : 0.95), gallop);
+      gait.setXYZ(i * 2 + side, t.stride + side * 0.45, Math.min(1, pose.speed / (7 * PACE)) * (flying ? 0.55 : 0.95), gallop);
     }
   }
 

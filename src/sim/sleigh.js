@@ -4,7 +4,11 @@
 import { approach, clamp, saturate, wrapAngle } from '../core/math.js';
 import { RIM, TRAIL_HALF } from './valley.js';
 
-export const TOP = 27; // m/s
+export const TOP = 13.5; // m/s
+/** The rules were tuned at 27 m/s. Everything that depends on speed is multiplied by this, so TOP is the only number to change. */
+export const PACE = TOP / 27;
+const BRAKE = 24 * PACE;
+const TURN = PACE ** 0.3; // slower sleighs also turn a little slower
 const FALL = 20;
 export const RADIUS = 1.5;
 export const REST = Object.freeze({ steer: 0, gas: 0, brake: 0, drift: false, boost: false });
@@ -43,7 +47,7 @@ export class Sleigh {
 
     this.steer = approach(this.steer, clamp(input.steer, -1, 1), dt * 6.5);
     const wasDrifting = this.drifting;
-    this.drifting = input.drift && ahead > 8 && (ground || wasDrifting);
+    this.drifting = input.drift && ahead > 8 * PACE && (ground || wasDrifting);
     if (this.drifting) this.charge = Math.min(2, this.charge + dt * (0.35 + Math.abs(this.steer)));
     else if (wasDrifting) {
       if (this.charge > 0.7) { this.released = this.charge > 1.6 ? 2 : 1; this.push = this.released * 0.75; }
@@ -56,18 +60,18 @@ export class Sleigh {
     this.push = Math.max(0, this.push - dt);
 
     const fast = this.boosting || this.push > 0;
-    const top = (TOP * this.power - this.load * 0.9) * (fast ? 1.36 : 1) * (1 - 0.13 * flat) * (this.slow ? 0.55 : 1);
+    const top = (TOP * this.power - this.load * 0.9 * PACE) * (fast ? 1.36 : 1) * (1 - 0.13 * flat) * (this.slow ? 0.55 : 1);
     if (ground) {
-      const pull = (fast ? 25 : 14.5) * this.power;
+      const pull = (fast ? 25 : 14.5) * PACE * this.power;
       const gas = fast ? 1 : input.gas;
       if (ahead < top) ahead += Math.min(top - ahead, pull * gas * Math.max(0.12, 1 - (ahead / top) ** 2) * dt);
       else ahead -= (ahead - top) * (this.slow ? 2.4 : 0.9) * dt;
       // A part of the brake only stops and holds, also on a slope; the full brake drives backwards after that.
-      if (input.brake && input.brake < 1) ahead = approach(ahead, 0, 24 * input.brake * dt);
-      else if (input.brake) ahead = ahead > 0.2 ? Math.max(0, ahead - 24 * dt) : Math.max(-5, ahead - 7 * dt);
+      if (input.brake && input.brake < 1) ahead = approach(ahead, 0, BRAKE * input.brake * dt);
+      else if (input.brake) ahead = ahead > 0.2 ? Math.max(0, ahead - BRAKE * dt) : Math.max(-4, ahead - 7 * dt);
       else if (!gas) ahead -= ahead * (0.28 + 0.25 * flat) * dt;
       const [gx, gz] = valley.slopeAt(this.x, this.z);
-      ahead -= clamp((gx * sin + gz * cos) * 8.5, -5, 6.5) * dt;
+      ahead -= clamp((gx * sin + gz * cos) * 8.5, -5, 6.5) * PACE * dt;
       const grip = (this.drifting ? 1.5 : 7) * (1 - 0.09 * this.load);
       const kept = left * Math.exp(-grip * dt);
       // Sideways speed is turned into forward speed, otherwise every corner would brake hard.
@@ -75,7 +79,7 @@ export class Sleigh {
       if (ahead > 0 && !(input.brake === 1)) ahead = Math.max(ahead, Math.sqrt(Math.max(0, total * total - kept * kept)) * (1 - 0.1 * dt * (this.drifting ? 3 : 1)));
       left = kept;
       // The animals can also turn on the spot, so nobody stays stuck with the nose against a tree.
-      const agile = Math.max(0.42, saturate(Math.abs(ahead) / 5)) * (1 - 0.3 * saturate(ahead / 36));
+      const agile = Math.max(0.42, saturate(Math.abs(ahead) / (5 * PACE))) * (1 - 0.3 * saturate(ahead / (36 * PACE))) * TURN;
       this.h = wrapAngle(this.h + this.steer * agile * (this.drifting ? 2.35 : 1.62) * (ahead < -0.5 ? -1 : 1) * dt);
     } else this.h = wrapAngle(this.h + this.steer * 0.7 * dt);
 

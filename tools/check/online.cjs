@@ -92,7 +92,9 @@ const parts = {
     assert.equal(then.human, false);
     await pause(3000);
     assert.ok((await place(b, 'Anna')).dist > then.dist + 5, 'a computer driver goes on for Anna');
-    await b.run(300);
+    // Minutes in seconds: places are not reported meanwhile, or the server would drop what comes too fast, also the next start.
+    await b.page.evaluate(() => { const { game } = STARFALL; const { send } = game; game.send = (m) => { if (m.t !== 's' && m.t !== 'ai') send(m); }; });
+    await b.run(500);
     await b.page.waitForFunction(() => STARFALL.screen === 'done' && !document.getElementById('next').disabled, null, { timeout: 15000 });
     await b.shot('online-result');
     await b.page.click('#next');

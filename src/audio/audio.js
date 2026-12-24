@@ -1,6 +1,8 @@
 // All sound is made in code: wind, runners, sleigh bells, chimes, and two old carols on a music box
 // ("Jingle Bells", 1857, and "Silent Night", 1818).
 
+import { PACE } from '../sim/sleigh.js';
+
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const hz = (n) => 440 * 2 ** ((NOTE[n[0]] + (Number(n.at(-1)) - 4) * 12 - 9) / 12);
 const JINGLE = { beat: 0.27, notes: 'E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,F5 1,F5 1,F5 1.5,F5 .5,F5 1,E5 1,E5 1,E5 .5,E5 .5,E5 1,D5 1,D5 1,E5 1,D5 2,G5 2,E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,F5 1,F5 1,F5 1.5,F5 .5,F5 1,E5 1,E5 1,E5 .5,E5 .5,G5 1,G5 1,F5 1,D5 1,C5 4,- 4' };
@@ -103,13 +105,13 @@ export class Sound {
     const { ctx } = this;
     if (!ctx) return;
     const now = ctx.currentTime;
-    const v = playing ? speed / 30 : 0;
+    const v = playing ? speed / (30 * PACE) : 0;
     this.wind.gain.gain.setTargetAtTime(0.018 + v * v * 0.09, now, 0.15);
     this.wind.filter.frequency.setTargetAtTime(320 + v * 620 + Math.sin(now * 0.4) * 90, now, 0.3);
     this.runners.gain.gain.setTargetAtTime(air || !playing ? 0 : v * 0.03 + Math.min(1, Math.abs(slip) / 9) * 0.07, now, 0.06);
     // Bells ring with every bound of the reindeer.
     if (playing && speed > 2 && !air) {
-      this.bell += dt * (2.2 + speed * 0.16);
+      this.bell += dt * (2.2 + (speed / PACE) * 0.16);
       if (this.bell > 1) {
         this.bell %= 1;
         const f = 3300 + Math.random() * 700;

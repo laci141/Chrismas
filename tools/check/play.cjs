@@ -179,7 +179,7 @@ const parts = {
     await g.run(6);
     await page.waitForTimeout(900);
     await g.shot('eve-race');
-    await g.run(300);
+    await g.run(420);
     await page.waitForFunction(() => STARFALL.screen === 'done', null, { timeout: 9000 });
     await g.shot('eve-result');
     console.log('result:', await page.textContent('#result-title'));

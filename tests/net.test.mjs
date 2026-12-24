@@ -33,7 +33,7 @@ test('all players see the same field on the grid', () => {
 test('two people race to the end and agree on the result', () => {
   const { games, step } = field(['Ann', 'Ben']);
   let worst = 0;
-  for (let i = 0; i < 230 / DT && !games.every((g) => g.racers.every((r) => r.out || r.time !== null)); i++) {
+  for (let i = 0; i < 420 / DT && !games.every((g) => g.racers.every((r) => r.out || r.time !== null)); i++) {
     step();
     if (i % 60 === 0 && games[0].time > 1 && !games[1].racers[0].out) {
       const [real, seen] = [games[1].player, games[0].bySeat(1).sleigh];
@@ -52,7 +52,7 @@ test('when the host leaves, the next one drives on and drops the last at the gat
   for (let i = 0; i < 15 / DT; i++) step();
   gone.add(0);
   games[1].setPeople(true, (seat) => seat === 1);
-  for (let i = 0; i < 220 / DT && !games[1].racers.every((r) => r.out || r.time !== null); i++) step();
+  for (let i = 0; i < 420 / DT && !games[1].racers.every((r) => r.out || r.time !== null); i++) step();
   assert.equal(games[1].racers.filter((r) => r.out).length, 5);
   assert.equal(games[1].racers.filter((r) => r.time !== null).length, 3);
 });

@@ -2,6 +2,7 @@
 //   turbo  a full tank        rush  three seconds of speed        snowball  slows the sleigh in front
 
 import { createRng } from '../core/math.js';
+import { PACE } from './sleigh.js';
 
 const ROWS = 6; // per lap, three presents side by side
 const LANES = [-4.6, 0, 4.6];
@@ -9,7 +10,7 @@ const GOLD_AWAY = 26; // the golden one lies at least this far from every way
 const BACK = 8; // seconds until a present lies there again
 export const RUSH = 3;
 export const SLOW = 1.7; // seconds a snowball holds a sleigh up
-const REACH = 130; // metres a snowball flies
+const REACH = 130 * PACE; // metres a snowball flies
 const PEACE = 7; // seconds after a hit in which nothing hits again
 
 export class Gifts {
