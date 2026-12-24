@@ -27,7 +27,7 @@ export class FixedLoop {
       }
       this.accumulator = Math.max(0, this.accumulator);
     }
-    this.render(Math.min(1, this.accumulator / FIXED_DT), Math.min(elapsed, 0.1));
+    this.render(Math.min(1, this.accumulator / FIXED_DT), Math.min(elapsed, 0.1), elapsed);
     return steps;
   }
 

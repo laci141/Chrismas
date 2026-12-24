@@ -21,11 +21,13 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.
 - Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh, also its hits; the host drives the empty places and decides who is out (`netrace.js`). A new message type needs a line in both files. The field comes from the seed.
 - A ghost lap in a link (`#lap=`): bytes in `src/sim/duel.js`, panel in `src/ui/duel.js`. Raise `VERSION` when the trail or the format changes.
+- Phones: steering in `src/core/input.js` (`wheel`), help in races in `pilot.js` (`steady`). `src/core/pace.js` asks for a lighter picture, `LOW` in `world.js` holds the steps.
+- Things that stand in large numbers go through `Field` (`src/render/field.js`), which draws only what is in view. The sky is drawn last. On "Low" (`body.lite`) nothing over the moving picture may use `backdrop-filter`.
 - Map (`src/ui/map.js`): white trail, blue paths, green dashed shortcuts, pink way; only stars are yellow.
-- Models: `tools/build-models.py` from `raw/`. The joints of the legs stand twice, in that script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
+- Models: `tools/build-models.py` from `raw/`, then `tools/make-light.mjs` for the light triangles of "Low". The joints of the legs stand twice, in that script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
 - Scenery: `tools/make-scenery.py`; `src/render/buildings.js` counts in pixels of the picture at 2576 wide. Sky: a level strip of the Milky Way, four times round, mirrored (`tools/make-snow.py`).
 
 ## Tests
 
-- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, and `online.cjs server`, `race`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
+- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `mobile.cjs`, and `online.cjs server`, `race`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
 - There is no graphics card in the cloud: frame times measured there say nothing.

@@ -43,6 +43,8 @@
       <button id="set-level"></button>
       <button id="set-quality"></button>
       <button id="set-sound"></button>
+      <button id="set-fps"></button>
+      <button id="set-full">Full screen</button>
     </div>
   </nav>
   <p class="keys glass"><span><kbd>W A S D</kbd> or arrows drive</span><span><kbd>Space</kbd> hold to drift, let go for a push</span><span><kbd>E</kbd> boost</span><span><kbd>R</kbd> back to the trail</span><span><kbd>N</kbd> map</span><span><kbd>Esc</kbd> pause</span></p>
@@ -60,6 +62,7 @@
   <button id="mapbox" class="glass" aria-label="Open the large map"><canvas id="map" width="340" height="340"></canvas></button>
   <button id="pause" class="glass" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
   <section id="boost" class="glass" data-charge="0"><span><b id="speed">0</b> km/h</span><div class="track"><i id="tank"></i></div></section>
+  <p id="fps" class="glass" aria-hidden="true" hidden><b></b><span></span></p>
   <p id="toast" role="status"></p>
   <p id="count" aria-hidden="true"></p>
   <p id="task-note" class="glass" role="status"><b></b><span></span></p>

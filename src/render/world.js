@@ -1,7 +1,7 @@
 // Everything that is drawn. Reads the game, never changes it.
 
 import * as THREE from 'three';
-import { clamp, damp, lerp, lerpAngle } from '../core/math.js';
+import { clamp, damp, lerp, lerpAngle, wrapAngle } from '../core/math.js';
 import { burst, Guide, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
 import { buildGround } from './ground.js';
 import { Pipeline } from './pipeline.js';
@@ -10,6 +10,9 @@ import { Sky } from './sky.js';
 import { Fleet } from './sleighs.js';
 import { plantTrees } from './trees.js';
 import { glowSprite, Village } from './village.js';
+
+// What graphics "Low" gives up when frames still take too long: share of the pixels, shadows.
+const LOW = [[1, true], [0.8, true], [0.65, true], [0.65, false], [0.5, false]];
 
 const COLORS = ['#b8202c', '#2f7d4f', '#3a63b5', '#c9ced8', '#c4762a', '#6b3fa0', '#d3b04a', '#2b8b93'];
 
@@ -41,10 +44,10 @@ export class World {
     this.sky = new Sky(this.scene, pictures['sky-milkyway']);
     this.sky.addMountains(this.scene, pictures.mountains);
     this.village = new Village(this.scene, valley, pictures, this.clock, sprite);
-    buildGround(this.scene, valley, pictures.cliff, this.village.lampData);
-    plantTrees(this.scene, valley.trees, pictures, this.clock);
-    placeRocks(this.scene, valley.rocks, pictures.cliff);
-    this.trailLights = markTrail(this.scene, valley, sprite);
+    this.ground = buildGround(this.scene, valley, pictures.cliff, this.village.lampData);
+    const { lights, poles } = markTrail(this.scene, valley, sprite);
+    this.trailLights = lights;
+    this.fields = [...plantTrees(this.scene, valley.trees, pictures, this.clock), ...placeRocks(this.scene, valley.rocks, pictures.cliff), poles];
     this.color = COLORS[0];
     this.fleet = new Fleet(this.scene, 8, assets);
     this.paint();
@@ -81,22 +84,55 @@ export class World {
   }
 
   setQuality(id) {
+    const low = id === 'low';
     this.quality = id;
-    this.ratio = Math.min(globalThis.devicePixelRatio || 1, id === 'high' ? 1.6 : 1);
-    this.sun.shadow.mapSize.setScalar(id === 'high' ? 2048 : 1024);
+    this.step = 0;
+    this.renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
+    for (const part of [this.ground, this.fleet, this.ghost, ...this.fields]) part.setLow(low);
+    this.snow.setCount(low ? 1200 : 3200);
+    this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    this.#apply();
+  }
+
+  /** One step to a lighter picture; false when there is none. */
+  slower() {
+    if (this.quality === 'high' ? this.ratio < 0.8 : this.step >= LOW.length - 1) return false;
+    this.step++;
+    this.#apply();
+    return true;
+  }
+
+  /** The last `n` steps back. */
+  back(n) { this.step = Math.max(0, this.step - n); this.#apply(); }
+
+  #apply() {
+    const own = globalThis.devicePixelRatio || 1;
+    const [share, shadow] = this.quality === 'low' ? LOW[this.step] : [0.82 ** this.step, true];
+    this.ratio = this.quality === 'low' ? Math.min(own, 1) * share : Math.max(0.75, Math.min(own, 1.6) * share);
+    this.sun.castShadow = shadow;
     this.resize();
   }
 
+  /** Pictures go to the graphics card and programs are built while the loading screen still stands. */
+  warm(pictures) {
+    for (const p of Object.values(pictures)) this.renderer.initTexture(p);
+    this.renderer.compile(this.scene, this.camera);
+  }
+
   resize() {
-    const [w, h] = [innerWidth, innerHeight];
+    // The size of the canvas itself: after a turn of the phone the window may still give the old one.
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    const [w, h] = [clientWidth || innerWidth, clientHeight || innerHeight];
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h, false);
     this.pipeline.setSize(w, h, this.ratio);
     this.pipeline.grade.uniforms.uAspect.value = w / h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.seen = null;
   }
 
   /** Straight behind the player, without a swing. */
@@ -115,8 +151,8 @@ export class World {
 
     const racers = game.racers ?? [{ id: 0, sleigh: game.player }];
     let me = null;
-    this.fleet.show(8);
-    for (let i = 0; i < 8; i++) {
+    this.fleet.show(racers.length);
+    for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
       const s = r?.sleigh;
       if (!s || (r.out && r.id !== 0)) { this.fleet.set(i, { x: 0, y: -80, z: 0, h: 0, speed: 0, air: 1 }, this.valley, dt); continue; }
@@ -148,6 +184,7 @@ export class World {
     this.trailLights.uniforms.uTime.value = time;
 
     this.#film(game, me, dt, screen, time);
+    this.#cull();
     this.lantern.position.set(me.x + Math.sin(me.h) * 2.4, me.y + 2.1, me.z + Math.cos(me.h) * 2.4);
     this.sun.target.position.set(me.x + Math.sin(me.h) * 18, me.y, me.z + Math.cos(me.h) * 18);
     if (screen === 'menu') this.sun.target.position.set(0, 0, 0);
@@ -162,6 +199,19 @@ export class World {
       this.pipeline.grade.uniforms.uBlur.value = this.blur;
       this.pipeline.render(dt);
     }
+  }
+
+  /** Chooses the trees, rocks and poles in view, whenever the camera has moved or turned a little. */
+  #cull() {
+    const { x, z } = this.camera.position;
+    const yaw = Math.atan2(this.look.x - x, this.look.z - z);
+    const wide = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect);
+    const { seen } = this;
+    if (seen && Math.hypot(x - seen.x, z - seen.z) < 2 && Math.abs(wrapAngle(yaw - seen.yaw)) < 0.05 && Math.abs(wide - seen.wide) < 0.04) return;
+    this.seen = { x, z, yaw, wide };
+    // Wider than the picture, so that nothing is missing at the edge until the next choice.
+    const view = { x, z, sin: Math.sin(yaw), cos: Math.cos(yaw), half: Math.cos(Math.min(1.5, wide + 0.15)) };
+    for (const f of this.fields) f.update(view);
   }
 
   burst(gift) { burst(this.spray, gift); }
@@ -224,7 +274,7 @@ export class World {
       const course = me.speed > 5 && !(s.speed < 0) ? Math.atan2(s.vx, s.vz) : me.h;
       const goal = lerpAngle(me.h, course, 0.45);
       this.yaw = this.jump ? me.h : lerpAngle(this.yaw, goal, 1 - Math.exp(-5.5 * dt));
-      const narrow = innerWidth < innerHeight ? 1.35 : 1;
+      const narrow = this.camera.aspect < 1 ? 1.35 : 1;
       const back = (7.6 + fast * 1.6) * narrow;
       const want = new THREE.Vector3(me.x - Math.sin(this.yaw) * back, me.y + 3.9 * narrow, me.z - Math.cos(this.yaw) * back);
       want.y = Math.max(want.y, this.valley.heightAt(want.x, want.z) + 1.7);

@@ -1,0 +1,97 @@
+// The game in the hand. Usage: node tools/check/mobile.cjs [out folder]
+//   menu and panels on a lying phone with its address bar, a turn of the phone during a race, thumbs that slip,
+//   the FPS display, and how much "Low" may draw. Frame times are not judged: there is no graphics card here.
+const assert = require('node:assert/strict');
+const { open } = require('./lib.cjs');
+
+const LYING = { width: 740, height: 300 };
+const STANDING = { width: 390, height: 700 };
+const MOST = 260000; // triangles in one frame on Low
+
+/** Buttons and panels that leave the screen or cover each other. */
+const clashes = (page) => page.evaluate(() => {
+  const list = [...document.querySelectorAll('#stats, #guide, #mapbox, #pause, #boost, #fps, .pad button')].filter((e) => e.getClientRects().length).map((e) => ({ name: e.id || e.dataset.hold, r: e.getBoundingClientRect() }));
+  const bad = list.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map((e) => `${e.name} outside`);
+  list.forEach((a, i) => list.slice(i + 1).forEach((c) => { if (a.r.left < c.r.right - 1 && c.r.left < a.r.right - 1 && a.r.top < c.r.bottom - 1 && c.r.top < a.r.bottom - 1) bad.push(`${a.name} on ${c.name}`); }));
+  return bad;
+});
+/** Buttons of a screen that a thumb cannot reach, not even by scrolling. */
+const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`${s} button`)].filter((b) => {
+  if (!b.getClientRects().length) return false;
+  b.scrollIntoView({ block: 'nearest' });
+  const r = b.getBoundingClientRect();
+  return r.top < -0.5 || r.bottom > innerHeight + 0.5 || !b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+}).map((b) => b.textContent), at);
+
+(async () => {
+  const g = await open({ size: '740x300', touch: true, out: process.argv[2] });
+  const { page } = g;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const steer = () => page.evaluate(() => STARFALL.game.player.steer);
+
+  for (const [name, size] of [['lying', LYING], ['small', { width: 568, height: 260 }], ['standing', STANDING]]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await lost(page, '#menu'), [], `menu, ${name}`);
+    await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-menu-${name}.png` });
+  }
+
+  // The FPS display is switched in the menu and remembered.
+  assert.equal(await page.locator('#fps').isVisible(), false);
+  await page.tap('#set-fps');
+  assert.equal(await page.textContent('#set-fps'), 'FPS: on');
+  await page.reload();
+  await page.waitForFunction(() => globalThis.STARFALL?.screen === 'menu', null, { timeout: 45000 });
+  await page.tap('[data-start=race]');
+  await page.waitForFunction(() => /^\d+ fps/.test(document.getElementById('fps').textContent) && STARFALL.game.player.speed > 6, null, { timeout: 40000 });
+  assert.deepEqual(await clashes(page), [], 'standing');
+
+  // The phone is turned in the middle of a race.
+  await page.setViewportSize(LYING);
+  await page.waitForFunction(() => { const c = document.getElementById('view'); return Math.abs(c.width / c.height - c.clientWidth / c.clientHeight) < 0.02 && Math.abs(STARFALL.world.camera.aspect - 740 / 300) < 0.02; }, null, { timeout: 5000 });
+  assert.deepEqual(await clashes(page), [], 'lying');
+
+  // Thumbs: on the arrow, beside it, gently, and with the other thumb on Boost at the same time.
+  const middle = await page.evaluate(() => { const r = document.querySelector('.pad.left').getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
+  const [cx, cy] = middle;
+  const until = (test) => page.waitForFunction(test, null, { timeout: 8000 });
+  await touch('touchStart', [cx - 40, cy]);
+  await until(() => STARFALL.game.player.steer > 0.8);
+  await touch('touchMove', [cx - 40, cy - 60]);
+  await page.waitForTimeout(700);
+  assert.ok(await steer() > 0.8, 'a thumb that slips off the arrow still steers');
+  await touch('touchMove', [cx + 16, cy - 60]);
+  await until(() => STARFALL.game.player.steer < -0.15);
+  await page.waitForTimeout(500);
+  assert.ok(await steer() > -0.5, 'a small way steers gently');
+  const boost = await page.locator('[data-hold=boost]').boundingBox();
+  await touch('touchStart', [cx + 16, cy - 60], [boost.x + 30, boost.y + 30]);
+  await until(() => STARFALL.game.player.boosting);
+  assert.ok(await steer() < -0.15, 'both thumbs work together');
+  await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-race-lying.png` });
+  await touch('touchEnd');
+  await until(() => !document.querySelector('.pad .on'));
+
+  const cost = await page.evaluate(() => {
+    const { loop, world: { renderer: r } } = STARFALL;
+    loop.paused = true;
+    r.info.autoReset = false;
+    r.info.reset();
+    loop.render(1, 0.016, 0);
+    r.info.autoReset = true;
+    loop.paused = false;
+    return { triangles: r.info.render.triangles, calls: r.info.render.calls, blurred: [...document.querySelectorAll('#hud *')].filter((e) => getComputedStyle(e).backdropFilter !== 'none').length };
+  });
+  console.log('one frame on Low:', JSON.stringify(cost));
+  assert.ok(cost.triangles < MOST, 'too many triangles');
+  assert.equal(cost.blurred, 0, 'live blur over the moving picture');
+
+  await page.tap('#pause');
+  assert.deepEqual(await lost(page, '#paused'), [], 'pause');
+  await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-pause-lying.png` });
+  await page.tap('#quit');
+  await page.tap('#set-fps');
+  assert.equal(await page.locator('#fps').isVisible(), false);
+  return g.close();
+})().then((faults) => { console.log(`mobile: ${faults.join('\n') || 'passed, no errors'}`); process.exit(faults.length ? 1 : 0); }).catch((e) => { console.error(`mobile FAILED: ${e.message}`); process.exit(1); });

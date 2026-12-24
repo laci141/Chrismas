@@ -10,6 +10,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-he
 
 .glass{background:linear-gradient(160deg,rgba(22,34,70,.46),rgba(12,20,44,.38));border:1px solid rgba(214,226,255,.2);border-radius:18px;-webkit-backdrop-filter:blur(15px) saturate(1.25);backdrop-filter:blur(15px) saturate(1.25);box-shadow:0 18px 50px -18px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.12)}
 
+/* Low: the glass over the moving picture keeps its colour and edge but blurs nothing; live blur is dear on phones. */
+.lite #hud .glass,.lite .pad button{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);background:linear-gradient(160deg,rgba(38,54,102,.74),rgba(20,30,64,.68))}
+.lite .pad button.on{background:rgba(255,190,92,.6)}
+
 [hidden]{display:none!important}
 #loading,#menu,#hud,#paused,#done,#room,#invite{display:none}
 [data-screen=loading] #loading,[data-screen=pause] #paused,[data-screen=done] #done,[data-screen=room] #room,[data-screen=invite] #invite{display:block}
@@ -21,6 +25,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-he
 .track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff8a3c,var(--candle));transform:scaleX(0);transform-origin:left}
 
 [data-screen=menu] #menu{position:fixed;inset:0;display:grid;grid-template:1fr auto auto/minmax(0,400px);align-content:end;gap:16px;padding:calc(var(--pad)*1.6);overflow:auto;background:linear-gradient(90deg,rgba(7,11,26,.62),transparent 62%)}
+#menu,.panel{touch-action:pan-y;overscroll-behavior:contain}
 #menu header{align-self:end}
 #menu h1{font-size:clamp(46px,8.4vmin,84px);text-shadow:0 4px 30px rgba(0,0,0,.6)}
 #menu header p{margin-top:10px;font-size:19px;color:#e2e8fb;text-shadow:0 1px 10px #000;max-width:34ch}
@@ -34,7 +39,7 @@ nav span{color:var(--soft);font-size:15px;text-align:end}
 .main span{color:#ffe2d6}
 nav>.main{min-height:62px}
 nav>.main b{font-size:23px}
-.options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .options button{font-size:14px;color:var(--soft);border-radius:10px;padding:0 4px}
 .options button:hover{background:rgba(255,255,255,.12);color:var(--ink)}
 .keys{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px;font-size:14px;color:var(--soft);width:max-content;max-width:calc(100vw - var(--pad)*3.2)}
@@ -56,6 +61,8 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 #map{display:block;border-radius:50%;width:clamp(116px,24vmin,204px);height:clamp(116px,24vmin,204px)}
 #pause{pointer-events:auto;right:var(--pad);top:calc(var(--pad) + clamp(116px,24vmin,204px) + 24px);width:46px;height:46px;border-radius:50%;padding:0}
 #pause svg{width:22px;fill:var(--ink);display:block;margin:auto}
+#fps{right:calc(var(--pad) + 54px);top:calc(var(--pad) + clamp(116px,24vmin,204px) + 30px);padding:3px 11px;border-radius:12px;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#fps span{margin-left:7px;color:var(--soft)}
 #boost{bottom:var(--pad);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:9px 18px;width:min(380px,44vw);font-variant-numeric:tabular-nums;white-space:nowrap}
 #boost b{display:inline-block;min-width:3ch;text-align:end;font-size:24px}
 #boost .track{flex:1;margin:0;height:12px}
@@ -166,8 +173,11 @@ dd{margin:0;font-weight:700}
   [data-screen=menu] #menu{padding:16px;gap:10px;grid-template:1fr auto auto/minmax(0,1fr);background:linear-gradient(0deg,rgba(7,11,26,.75),transparent 85%)}
 }
 @media (max-height:520px) and (orientation:landscape){
-  [data-screen=menu] #menu{grid-template:1fr/minmax(0,.8fr) minmax(0,1fr);align-items:center;padding:12px 20px}
-  #menu header{align-self:center}nav{padding:8px;gap:4px}nav>button,nav>.main{min-height:44px;padding-block:4px}.keys,#tonight{display:none}
+  [data-screen=menu] #menu{grid-template:auto/minmax(0,.7fr) minmax(0,1fr);align-content:safe center;align-items:center;padding:10px 18px}
+  #menu header{align-self:center}#menu header p{font-size:16px;margin-top:6px}
+  nav{padding:8px;gap:5px;grid-template-columns:1fr 1fr}nav>button{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:50px;padding:4px 12px;line-height:1.2}nav>button span{font-size:13px;text-align:start}
+  nav>.main,nav>.options{grid-column:1/-1}nav>.main{min-height:46px;flex-direction:row;align-items:center;justify-content:space-between}.options button{min-height:42px}.keys,#tonight{display:none}
+  .touch #boost{top:calc(var(--pad) + 44px);bottom:auto;width:230px;padding:2px 12px}#toast{top:calc(var(--pad) + 88px)}
   #bigbox{flex-direction:row}#bigmap{width:92vh;height:92vh}#bigbox ul{display:grid;max-width:150px}
 }
 @media (prefers-reduced-motion:reduce){#toast.show,#count.show{animation-timing-function:steps(1)}}

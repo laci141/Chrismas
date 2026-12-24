@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-24, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a szellemfutam küldése linkkel volt. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a telefonos javítás volt: kormány, elfordítás, sebesség, FPS-kijelző. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -24,7 +24,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 
 **Csak te tudod ellenőrizni:**
 
-- [ ] FPS a saját gépeden és telefonon. A felhőben nincs videokártya, ott nem mérhető. Ha akadozik: a menüben `Graphics: Low`.
+- [ ] FPS a saját telefonodon: a menüben `FPS: on`. A felhőben nincs videokártya, ott csak a rajzolás munkája mérhető.
 - [ ] Hangok: csengők, zene, az ajándék pukkanása. Itt nem lehet hangot hallani.
 - [ ] Természetes-e az új vágta játék közben (a mozgóképes mintán jobbnak láttad).
 - [ ] Túl nehéz-e megtalálni az arany ajándékot, és nem túl erős-e a hógolyó.
@@ -49,6 +49,8 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Késés az online versenyben, ha ugrálnak a szánok | `LATE` a `src/sim/netrace.js` fájlban |
 | Feladatok és szánszínek | `POOL` és `PAINTS` a `src/sim/missions.js` fájlban |
 | Szellemkör linkjének pontossága és leghosszabb köre | `STEPS`, `LONGEST` a `src/sim/duel.js` fájlban; ha változik a pálya vagy a formátum, `VERSION` is emelkedjen |
+| Kormány érzékenysége telefonon | `wheel` a `src/core/input.js`, a versenybeli segítség a `steady` a `src/sim/pilot.js` fájlban |
+| Mit ad fel a `Low`, ha még mindig lassú | `LOW` a `src/render/world.js` fájlban |
 | Ösvények helye | `LOOPS` és `CUTS` a `src/sim/valley.js` fájlban |
 
 ## 2. A mai kész munkák (2026-12-24)
@@ -88,6 +90,9 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Foltos piros kabát | A világos szürke szövet prémnek látszott | A maszk a szín melegségét is nézi, elmosva |
 | A tetőkön pikkelyes minta | A hófolt a kép széléről vett mintát | Egy tiszta hófolt mindegyikhez (`SNOW` a `buildings.js` fájlban) |
 | A karácsonyfa égői függőleges csíkokba álltak | A szögosztás és az öt szín együtt ismétlődött | Aranyszög (2,4 rad) |
+| Telefonon elengedte a kormányt | Ha a hüvelykujj 14 képponttal lecsúszott a gombról, a kormány nullára ugrott | Az ujj a felemelésig kormányoz, és arányosan (`wheel`) |
+| Fektetett telefonon kilógott a menü | Középre igazítva a teteje a képernyő fölé ment, és görgetni sem lehetett | Kéthasábos menü, `safe center`, `pan-y` |
+| Telefonon akadozott, `Low` mellett is | Képkockánként 642 ezer háromszög és 11 élő üvegelmosás; 10 FPS alatt a lassulásfigyelő nem indult el | `Field`, csempézett talaj, könnyű modellek, elmosás nélküli panelek, `Pace` |
 | 404 az élő címen | A repó még nem volt bekötve, és a Cloudflare `chrismas` nevet ajánlott | Project name: `starfall-sleigh`, üres build, `npx wrangler deploy` |
 
 ## 5. Tudnivalók a munkához

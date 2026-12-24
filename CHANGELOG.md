@@ -17,12 +17,18 @@
 - Sleigh bells, wind, and two old carols on a music box, all made in code.
 - Glass panels and controls for keyboard and phone, three strengths of rivals, graphics levels that adapt by themselves.
 - Tests for the rules, an automatic player, browser checks, and prompts for better pictures in `docs/image-prompts.md`.
+- FPS display, switched on and off in the menu, and a full screen button.
+- `tools/check/mobile.cjs` and `tests/phone.test.mjs`: menu, turning, thumbs and drawing cost on a phone.
 - Challenge a friend: a ghost lap travels inside a link, the friend races the named ghost and can send a lap back.
 - `tools/check/online.cjs` can also test the live address.
 - `docs/HANDOFF.md`: state, open work, lessons and solved faults; `CLAUDE.md` tidied.
 
 ### Changed
 
+- Steering on a phone follows the thumb: near the middle gently, outside fully, anywhere in the lower left of the screen. In races the reindeer follow the trail while nobody steers.
+- "Low" draws about a third of the triangles in roughly half of the time (measured without a graphics card): only what is in view is drawn, sleighs and far trees are simpler, noise comes from a picture, and the panels over the moving picture no longer blur it.
+- "Low" gives up pixels, then shadows, when frames still take too long, and goes back when that does not help.
+- On a lying phone the speed panel stands at the top, so that it does not cover the sleigh.
 - The Milky Way runs level over the mountains in every direction and stays sharp at speed.
 - Reindeer trot when slow and gallop when fast: feet that stand and pull, folding legs and a back that bends.
 - Stars lie on side paths instead of anywhere in the wood.
@@ -31,5 +37,8 @@
 
 ### Fixed
 
+- The menu on a lying phone fits the screen and can be scrolled; its first button used to be cut off.
+- A thumb that slips off an arrow or a button keeps its wish until it is lifted.
+- Below 10 frames a second the graphics never became lighter.
 - Typing a name no longer switches the sound or the full screen.
 - A sleigh with its nose against a tree can turn on the spot, so nobody gets stuck.

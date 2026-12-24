@@ -3,6 +3,7 @@
 import { Sound } from './audio/audio.js';
 import { Input } from './core/input.js';
 import { FixedLoop } from './core/loop.js';
+import { Pace } from './core/pace.js';
 import { formatTime } from './core/math.js';
 import { load, save } from './core/storage.js';
 import { loadAssets } from './render/assets.js';
@@ -13,16 +14,18 @@ import { Missions, PAINTS } from './sim/missions.js';
 import { NetRace } from './sim/netrace.js';
 import { headStart, Race } from './sim/race.js';
 import { Network } from './sim/network.js';
+import { steady } from './sim/pilot.js';
 import { REST } from './sim/sleigh.js';
 import { Valley } from './sim/valley.js';
 import { Duel } from './ui/duel.js';
+import { Fps } from './ui/fps.js';
 import { clock, Hud, nth } from './ui/hud.js';
 import { Lobby, SEAT_COLORS } from './ui/lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
 const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
-const settings = { level: 'keen', quality: 'auto', muted: false, name: '', paint: 'Red', ...load('settings', {}) };
+const settings = { level: 'keen', quality: 'auto', muted: false, fps: false, name: '', paint: 'Red', ...load('settings', {}) };
 const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
 
 let screen = 'loading'; // loading, menu, room, invite, play, pause, done
@@ -304,12 +307,14 @@ function handle(e) {
   else if (e.type === 'finish') finish(e);
 }
 
+const thumbs = (wish) => (input.touch && game.kind !== 'hunt' ? steady(game.player, game.racers[0].dist, wish) : wish);
+
 let wayAge = 0;
 const loop = new FixedLoop({
   step(dt) {
     if (['menu', 'room', 'invite'].includes(screen) || !game) return;
     for (const s of game.sleighs) s.before = { x: s.x, y: s.y, z: s.z, h: s.h };
-    const wish = screen === 'play' && !game.done ? (auto ? game.auto() : input.read()) : { ...REST, brake: game.kind === 'hunt' ? 1 : 0 };
+    const wish = screen === 'play' && !game.done ? (auto ? game.auto() : thumbs(input.read())) : { ...REST, brake: game.kind === 'hunt' ? 1 : 0 };
     if (game.done && game.player.speed < 0.5) wish.brake = 0;
     game.step(dt, wish);
     const p = game.player;
@@ -320,8 +325,9 @@ const loop = new FixedLoop({
     if (p.hit > 5) { world.shake = Math.min(1, p.hit / 14); sound.event({ type: 'hit' }); }
     if (game.events.length) for (const e of game.events.splice(0)) handle(e);
   },
-  render(alpha, dt) {
+  render(alpha, dt, elapsed) {
     if (!game) return;
+    fps.frame(elapsed);
     if (screen === 'play' && !mapOpen && (wayAge += dt) > 0.4) { wayAge = 0; findWay(); }
     const still = screen === 'pause' && mode !== 'net';
     world.draw(game, still ? 1 : alpha, still ? 0 : dt, { screen: screen === 'room' ? 'menu' : screen, home, aurora, way });
@@ -329,30 +335,36 @@ const loop = new FixedLoop({
     if (mapOpen && mode === 'net') hud.map.drawLarge(game, home, way);
     const p = game.player;
     sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play' });
-    if (settings.quality === 'auto') watchSpeed(dt);
+    if (screen === 'play' && !document.hidden) pace.frame(elapsed);
   },
 });
 
-// Auto: starts high and gives up resolution first, then the glow, when frames take too long.
-const pace = { sum: 0, n: 0 };
-function watchSpeed(dt) {
-  if (document.hidden || dt >= 0.1 && pace.n === 0) return;
-  pace.sum += dt;
-  if (++pace.n < 90) return;
-  const mean = pace.sum / pace.n;
-  Object.assign(pace, { sum: 0, n: 0 });
-  if (mean < 0.0215) return;
-  if (world.ratio > 0.8) { world.ratio = Math.max(0.75, world.ratio * 0.82); world.resize(); } else if (world.quality === 'high') world.setQuality('low');
-}
+// Too slow: first fewer pixels, then simpler shadows. Only "Auto" may go from High to Low; High stays as it was chosen.
+const pace = new Pace({
+  slower() {
+    if (settings.quality === 'high') return false;
+    if (world.slower()) return true;
+    if (world.quality === 'low') return false;
+    world.setQuality('low');
+    document.body.classList.add('lite');
+    return true;
+  },
+  back: () => world.back(2),
+});
+const fps = new Fps($('fps'));
 
 function applyQuality() {
   const small = matchMedia('(pointer: coarse)').matches;
   world.setQuality(settings.quality === 'auto' ? (small ? 'low' : 'high') : settings.quality);
+  document.body.classList.toggle('lite', world.quality === 'low');
+  pace.reset();
 }
 
 function fillMenu() {
   $('set-level').textContent = `Rivals: ${LEVELS[settings.level]}`;
   $('set-quality').textContent = `Graphics: ${QUALITY[settings.quality]}`;
+  $('set-fps').textContent = `FPS: ${settings.fps ? 'on' : 'off'}`;
+  $('set-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
   $('set-sound').textContent = `Sound: ${settings.muted ? 'off' : 'on'}`;
   fillTasks();
   const paint = missions.paints.find((p) => p.name === settings.paint) ?? PAINTS[0];
@@ -381,12 +393,14 @@ function act(name) {
 }
 
 async function boot() {
+  let pictures;
   try {
     const assets = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; });
     await document.fonts?.load('700 58px "Grenze Gotisch"').catch(() => {});
     const valley = new Valley();
     network = new Network(valley);
     world = new World($('view'), valley, assets);
+    pictures = assets.pictures;
     hud = new Hud(valley);
   } catch (error) {
     console.error(error);
@@ -394,11 +408,17 @@ async function boot() {
     return;
   }
   applyQuality();
+  world.warm(pictures);
   input = new Input($('touch'), act, () => screen === 'play');
   for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => start(b.dataset.start);
   $('set-level').onclick = () => turn('level', LEVELS);
   $('set-quality').onclick = () => { turn('quality', QUALITY); applyQuality(); };
   $('set-sound').onclick = mute;
+  $('set-fps').onclick = () => { settings.fps = !settings.fps; save('settings', settings); fps.show(settings.fps); fillMenu(); };
+  $('set-full').hidden = !document.fullscreenEnabled;
+  $('set-full').onclick = () => act('full');
+  document.addEventListener('fullscreenchange', fillMenu);
+  fps.show(settings.fps);
   $('set-paint').onclick = () => { const names = missions.paints.map((p) => p.name); settings.paint = names[(names.indexOf(settings.paint) + 1) % names.length]; save('settings', settings); fillMenu(); };
   for (const id of ['mapbox', 'bigbox']) $(id).onclick = () => act('map');
   $('resume').onclick = $('pause').onclick = pause;
@@ -427,7 +447,8 @@ async function boot() {
   addEventListener('hashchange', openDuel);
   $('play-friends').onclick = () => openRoom();
   $('room-leave').onclick = () => { lobby.leave(); show('menu'); };
-  addEventListener('resize', () => world.resize());
+  // Follows the canvas itself; that also catches the turn of a phone and address bars that come and go.
+  new ResizeObserver(() => world.resize()).observe($('view'));
   document.addEventListener('visibilitychange', () => { lobby.link?.send({ t: 'away', away: document.hidden }); if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   const invited = new URLSearchParams(location.search).get('room');

@@ -3,7 +3,9 @@
 
 import * as THREE from 'three';
 import { CELL, HALF, N } from '../sim/valley.js';
-import { NOISE_GLSL } from './glsl.js';
+import { NOISE_GLSL, noisePicture } from './glsl.js';
+
+const TILE = 32; // cells
 
 /** Red: metres to the trail, green: metres to a side path or shortcut. */
 function trailMap(valley) {
@@ -29,20 +31,29 @@ function trailMap(valley) {
 
 export function buildGround(scene, valley, cliff, lamps) {
   const position = new Float32Array(N * N * 3);
-  const index = [];
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const k = z * N + x;
-    position.set([x * CELL - HALF, valley.ground[k], z * CELL - HALF], k * 3);
-    if (x < N - 1 && z < N - 1) index.push(k, k + N, k + 1, k + 1, k + N, k + N + 1);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) position.set([x * CELL - HALF, valley.ground[z * N + x], z * CELL - HALF], (z * N + x) * 3);
+  // One set of corners, cut into tiles, so that only what the camera sees is drawn.
+  const whole = new THREE.BufferGeometry();
+  whole.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  const tiles = [];
+  const all = [];
+  for (let tz = 0; tz < N - 1; tz += TILE) for (let tx = 0; tx < N - 1; tx += TILE) {
+    const index = [];
+    const box = new THREE.Box3();
+    for (let z = tz; z < tz + TILE; z++) for (let x = tx; x < tx + TILE; x++) {
+      const k = z * N + x;
+      index.push(k, k + N, k + 1, k + 1, k + N, k + N + 1);
+      for (const c of [k, k + 1, k + N, k + N + 1]) box.expandByPoint(new THREE.Vector3().fromArray(position, c * 3));
+    }
+    all.push(...index);
+    tiles.push({ index, sphere: box.getBoundingSphere(new THREE.Sphere()) });
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
+  whole.setIndex(all);
+  whole.computeVertexNormals();
   cliff.wrapS = cliff.wrapT = THREE.RepeatWrapping;
-  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uCliff: { value: cliff }, uTrail: { value: trailMap(valley) }, uLamps: { value: lamps } });
+  const trail = trailMap(valley);
+  const dress = (shader) => {
+    Object.assign(shader.uniforms, { uNoise: { value: noisePicture() }, uCliff: { value: cliff }, uTrail: { value: trail }, uLamps: { value: lamps } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vN = normal;');
@@ -85,7 +96,18 @@ export function buildGround(scene, valley, cliff, lamps) {
           totalEmissiveRadiance += vec3(.75, .88, 1.) * step(.988, pick) * smoothstep(.86, 1., turn) * 1.7 * dot_ * smoothstep(3., 9., far) * (1. - far / 60.) * (1. - rock);
         }`);
   };
-  const mesh = new THREE.Mesh(g, material);
-  mesh.receiveShadow = true;
-  scene.add(mesh);
+  // Snow hardly shines, so "Low" can do without the shine; that saves much, as snow fills half of the picture.
+  const [full, simple] = [new THREE.MeshStandardMaterial({ roughness: 0.92 }), new THREE.MeshLambertMaterial()];
+  full.onBeforeCompile = simple.onBeforeCompile = dress;
+  const meshes = tiles.map(({ index, sphere }) => {
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal']) g.setAttribute(name, whole.attributes[name]);
+    g.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1));
+    g.boundingSphere = sphere;
+    const mesh = new THREE.Mesh(g, full);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  });
+  return { setLow(low) { for (const m of meshes) m.material = low ? simple : full; } };
 }

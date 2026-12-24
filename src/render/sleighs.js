@@ -54,7 +54,9 @@ function photoGeometry(data, at = [0, 0, 0]) {
   g.setAttribute('normal', new THREE.BufferAttribute(decode(data.nor, Int8Array), 3, true));
   g.setAttribute('uv', new THREE.BufferAttribute(decode(data.uv, Uint16Array), 2, true));
   if (data.leg) g.setAttribute('aLeg', new THREE.BufferAttribute(decode(data.leg, Float32Array), 4));
-  g.setIndex(new THREE.BufferAttribute(decode(data.index, Uint16Array), 1));
+  // All triangles, and about a third of them for graphics "Low" (tools/make-light.mjs).
+  g.userData.index = ['index', 'light'].map((k) => new THREE.BufferAttribute(decode(data[k], Uint16Array), 1));
+  g.setIndex(g.userData.index[0]);
   return g.translate(...at);
 }
 
@@ -148,6 +150,8 @@ export class Fleet {
     for (const k of [0, 1]) this.deer.geometry.attributes.aTint.setXYZ(i * 2 + k, i === 0 && k === 0 && this.count > 1 ? 1 : 0, 0, 0);
     for (const m of [this.sleighs, this.drivers, this.deer]) m.geometry.attributes.aTint.needsUpdate = true;
   }
+
+  setLow(low) { for (const { geometry: g } of [this.sleighs, this.drivers, this.deer]) g.setIndex(g.userData.index[low ? 1 : 0]); }
 
   show(n) { this.sleighs.count = this.drivers.count = this.cargo.count = this.gifts.count = n; this.deer.count = n * 2; }
 

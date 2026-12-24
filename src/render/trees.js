@@ -2,12 +2,14 @@
 // picture, plus level cards with the crown seen from above. Cards seen edge-on are left out.
 
 import * as THREE from 'three';
+import { Field } from './field.js';
 
 const CANOPY = 256; // square at the lower right of every plant picture
 const KINDS = { spruce: { height: 14.5, root: 0.5 }, cedar: { height: 13, root: 0.5 }, pine: { height: 10, root: 0.354 } };
 const kindOf = (t, i) => (t.pine ? 'pine' : i % 4 ? 'spruce' : 'cedar');
 
-export function starGeometry({ height, root }, image) {
+/** @param cards upright cards; the simple shape for far away has two and no crown from above */
+export function starGeometry({ height, root }, image, cards = 4) {
   const share = (image.width - CANOPY) / image.width;
   const half = (height * (image.width - CANOPY)) / image.height / 2;
   const data = { position: [], normal: [], aRight: [], aUp: [], uv: [] };
@@ -25,11 +27,11 @@ export function starGeometry({ height, root }, image) {
     index.push(at, at + 1, at + 2, at, at + 2, at + 3);
   };
   const shift = (0.5 - root) * 2 * half;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI;
+  for (let i = 0; i < cards; i++) {
+    const a = (i / cards) * Math.PI;
     card([Math.cos(a) * shift, 0, Math.sin(a) * shift], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], half, height, [0.002, 0, share - 0.002, 1]);
   }
-  for (const [y, k] of [[0.3, 0.95], [0.52, 0.72], [0.74, 0.42]]) {
+  for (const [y, k] of cards < 4 ? [] : [[0.3, 0.95], [0.52, 0.72], [0.74, 0.42]]) {
     const w = half * k;
     card([0, height * y, w], [1, 0, 0], [0, 0, -1], w, w * 2, [share + 0.004, 0, 1, CANOPY / image.height - 0.002]);
   }
@@ -80,24 +82,20 @@ export function treeMaterial(map, normals, tall, time) {
   return material;
 }
 
+/** @returns one field for each kind of tree */
 export function plantTrees(scene, trees, pictures, time) {
   const object = new THREE.Object3D();
-  for (const [name, kind] of Object.entries(KINDS)) {
-    const list = trees.filter((t, i) => kindOf(t, i) === name);
+  return Object.entries(KINDS).map(([name, kind]) => {
     const map = pictures[name];
-    const mesh = new THREE.InstancedMesh(starGeometry(kind, map.image), treeMaterial(map, pictures[`${name}-normal`], kind.height, time), list.length);
-    list.forEach((t, i) => {
+    const spots = trees.filter((t, i) => kindOf(t, i) === name).map((t) => {
       object.position.set(t.x, t.y - 0.25, t.z);
       object.rotation.y = t.turn;
       object.scale.setScalar(t.scale);
       object.updateMatrix();
-      mesh.setMatrixAt(i, object.matrix);
-      mesh.setColorAt(i, new THREE.Color().setScalar(t.tone * (name === 'spruce' ? 1.7 : 1)));
+      return { x: t.x, z: t.z, matrix: object.matrix.clone(), color: new THREE.Color().setScalar(t.tone * (name === 'spruce' ? 1.7 : 1)) };
     });
-    mesh.frustumCulled = false;
-    mesh.castShadow = true;
-    scene.add(mesh);
-  }
+    return new Field(scene, spots, starGeometry(kind, map.image), treeMaterial(map, pictures[`${name}-normal`], kind.height, time), { size: 9, light: starGeometry(kind, map.image, 2) });
+  });
 }
 
 /** The decorated tree in the middle of the village. */

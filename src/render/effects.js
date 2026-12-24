@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GATES } from '../sim/race.js';
 import { PATH_HALF, TRAIL_HALF } from '../sim/valley.js';
 import { giftGeometry } from './buildings.js';
+import { Field } from './field.js';
 import { RHYTHM_GLSL } from './rhythm.js';
 import { lamps, starShape } from './village.js';
 
@@ -28,6 +29,7 @@ export class Snowfall {
     points.frustumCulled = false;
     points.renderOrder = 5;
     scene.add(points);
+    this.setCount = (n) => g.setDrawRange(0, n);
   }
 }
 
@@ -362,10 +364,7 @@ export function markTrail(scene, valley, sprite) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 });
   // A little light of their own, so the red and white stay readable at night.
   material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * .30;'); };
-  const poles = new THREE.InstancedMesh(pole, material, spots.length);
-  spots.forEach((m, i) => poles.setMatrixAt(i, m));
-  poles.frustumCulled = false;
-  scene.add(poles);
+  const poles = new Field(scene, spots.map((matrix) => ({ x: matrix.elements[12], z: matrix.elements[14], matrix })), pole, material, { shadow: false, size: 2 });
 
   const R = TRAIL_HALF + 1.6;
   const arch = striped(new THREE.TorusGeometry(R, 0.28, 8, 44, Math.PI), { n: 30, along: 'x' });
@@ -391,5 +390,5 @@ export function markTrail(scene, valley, sprite) {
   const lights = lamps(bulbs, sprite, 0.7);
   lights.uniforms.uHome.value = 1;
   scene.add(lights);
-  return lights;
+  return { lights, poles };
 }

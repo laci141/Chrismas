@@ -241,7 +241,7 @@ export class Valley {
   addSolid(x, z, r, soft = false) {
     const solid = { x, z, r, soft };
     this.solids.push(solid);
-    const key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`;
+    const key = Math.floor(x / 16) * 1000 + Math.floor(z / 16);
     if (!this.cells.has(key)) this.cells.set(key, []);
     this.cells.get(key).push(solid);
   }
@@ -249,7 +249,7 @@ export class Valley {
   /** Calls `visit` for every solid closer than about 16 m. */
   around(x, z, visit) {
     const [cx, cz] = [Math.floor(x / 16), Math.floor(z / 16)];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const solid of this.cells.get(`${cx + a},${cz + b}`) ?? []) visit(solid);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const solid of this.cells.get((cx + a) * 1000 + cz + b) ?? []) visit(solid);
   }
 
   free(x, z, room) {

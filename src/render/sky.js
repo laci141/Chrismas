@@ -2,11 +2,11 @@
 // It is dark at first and comes back piece by piece with every star that is brought home.
 
 import * as THREE from 'three';
-import { NOISE_GLSL } from './glsl.js';
+import { NOISE_GLSL, noisePicture } from './glsl.js';
 
 export class Sky {
   constructor(scene, picture) {
-    this.uniforms = { uPicture: { value: picture }, uHome: { value: 0 }, uAurora: { value: 0 }, uTime: { value: 0 } };
+    this.uniforms = { uNoise: { value: noisePicture() }, uPicture: { value: picture }, uHome: { value: 0 }, uAurora: { value: 0 }, uTime: { value: 0 } };
     const material = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
@@ -47,7 +47,7 @@ export class Sky {
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), material);
     dome.frustumCulled = false;
-    dome.renderOrder = -10;
+    dome.renderOrder = 2; // after everything solid: what is hidden costs nothing
     scene.add(dome);
   }
 
@@ -58,7 +58,7 @@ export class Sky {
     map.needsUpdate = true;
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(1180, 1180, 384, 72, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false, color: new THREE.Color(1.5, 1.75, 2.5), alphaTest: 0.5 }));
     ring.position.y = 122;
-    ring.renderOrder = -9;
+    ring.renderOrder = 1;
     scene.add(ring);
   }
 

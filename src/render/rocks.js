@@ -2,9 +2,10 @@
 
 import * as THREE from 'three';
 import { createRng } from '../core/math.js';
+import { Field } from './field.js';
 
-function boulder(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 3);
+function boulder(seed, fine) {
+  const g = new THREE.IcosahedronGeometry(1, fine);
   const rng = createRng(seed);
   const cuts = Array.from({ length: 11 }, () => new THREE.Vector3(rng() - 0.5, rng() - 0.35, rng() - 0.5).normalize().multiplyScalar(0.68 + rng() * 0.24));
   const p = g.attributes.position;
@@ -19,6 +20,7 @@ function boulder(seed) {
   return g;
 }
 
+/** @returns one field for each of the three shapes */
 export function placeRocks(scene, rocks, picture) {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   material.onBeforeCompile = (shader) => {
@@ -34,18 +36,16 @@ export function placeRocks(scene, rocks, picture) {
         diffuseColor.rgb = mix(stone * .85, vec3(.88, .92, 1.), smoothstep(.45, .68, n.y + stone.g * .22));`);
   };
   const object = new THREE.Object3D();
-  for (let kind = 0; kind < 3; kind++) {
-    const list = rocks.filter((_, i) => i % 3 === kind);
-    const mesh = new THREE.InstancedMesh(boulder(31 + kind), material, list.length);
-    list.forEach((r, i) => {
+  return [0, 1, 2].map((kind) => {
+    const spots = rocks.filter((_, i) => i % 3 === kind).map((r) => {
       object.position.set(r.x, r.y + r.size * 0.32, r.z);
       object.rotation.y = r.turn;
       object.scale.setScalar(r.size);
       object.updateMatrix();
-      mesh.setMatrixAt(i, object.matrix);
+      return { x: r.x, z: r.z, matrix: object.matrix.clone() };
     });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-  }
+    const field = new Field(scene, spots, boulder(31 + kind, 3), material, { light: boulder(31 + kind, 1) });
+    field.receiveShadow = true;
+    return field;
+  });
 }

@@ -1,6 +1,7 @@
 // Drives a sleigh along the trail with the same controls a player has.
 
-import { clamp, wrapAngle } from '../core/math.js';
+import { clamp, mod, wrapAngle } from '../core/math.js';
+import { TRAIL_HALF } from './valley.js';
 
 export function followTrail(sleigh, s, lane, temper = 1) {
   const { valley } = sleigh;
@@ -17,6 +18,17 @@ export function followTrail(sleigh, s, lane, temper = 1) {
     drift: false,
     boost: sleigh.tank > 0.3 && bend < 0.012 && Math.abs(turn) < 0.15 && v < limit,
   };
+}
+
+/** Help for thumbs in a race: while nobody steers, the reindeer follow the trail. It never works against a wish. */
+export function steady(sleigh, s, wish) {
+  if (Math.abs(wish.steer) > 0.1 || wish.drift || sleigh.air > 0 || sleigh.away > TRAIL_HALF + 2 || sleigh.speed < 3) return wish;
+  const { valley } = sleigh;
+  const v = sleigh.speed;
+  const goal = valley.trail(mod(s + 8 + v * 0.5, valley.length), clamp(valley.nearest(sleigh.x, sleigh.z, s).d, -TRAIL_HALF * 0.7, TRAIL_HALF * 0.7));
+  const turn = wrapAngle(Math.atan2(goal.x - sleigh.x, goal.z - sleigh.z) - sleigh.h);
+  // Somebody who points well away from the trail wants to leave it.
+  return Math.abs(turn) > 0.7 ? wish : { ...wish, steer: clamp(turn * 1.8, -0.55, 0.55) };
 }
 
 /** Heads straight for a point and steers around trees. Used by the tests and the picture behind the menu. */
