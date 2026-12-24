@@ -6,9 +6,7 @@ Egy prompt = egy kép. **2K (2048 képpont) elég mindegyikhez**, 4K-ra nem kell
 - Ha valami nem jó, ugyanabban a beszélgetésben javíttasd: `Keep everything the same, but ...`
 - Ha más a háttér: `Same picture, plain solid magenta background (#FF00FF).`
 
-**Kész, a játékban van:** Tejút, rénszarvas, szán, vezető (`raw/`, `tools/build-models.py`).
-
-A sorrend a fontosság: az elsőt látod a legtöbbet a játékban.
+**Mind kész, a játékban van.** A promptok mintának maradnak új képekhez. Az eredeti képek a `raw/` mappában vannak.
 
 ## 1. Feldíszített karácsonyfa (a falu közepén áll)
 ```text

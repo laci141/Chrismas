@@ -196,7 +196,7 @@ export class Valley {
       this.houses.push({ x, z, h, kind: (i * 3 + Math.floor(i / 4)) % 4 });
       for (const side of [-2.6, 0, 2.6]) for (const deep of [2.6, 7.4]) this.addSolid(x - Math.sin(h) * deep + Math.cos(h) * side, z - Math.cos(h) * deep - Math.sin(h) * side, 2.9);
     }
-    this.addSolid(0, 0, 2.2);
+    this.addSolid(0, 0, 4);
     // Market stalls in front of every second house, open towards the tree.
     this.stalls = this.houses.filter((_, i) => i % 2 === 0).map((h) => {
       const k = 26 / Math.hypot(h.x, h.z);

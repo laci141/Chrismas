@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 
-const FILES = { cedar: true, 'cedar-normal': false, pine: true, 'pine-normal': false, cliff: true, range: true, planks: true, barrel: true, timbered: true, 'timbered-glow': true, 'sky-milkyway': true, reindeer: true, sleigh: true, 'sleigh-mask': false, driver: true, 'driver-mask': false };
+const FILES = { cedar: true, 'cedar-normal': false, pine: true, 'pine-normal': false, cliff: true, spruce: true, 'spruce-normal': false, 'christmas-tree': true, 'christmas-tree-normal': false, mountains: true, village: true, 'village-glow': true, stalls: true, 'stalls-glow': true, gifts: true, barrel: true, timbered: true, 'timbered-glow': true, 'sky-milkyway': true, reindeer: true, sleigh: true, 'sleigh-mask': false, driver: true, 'driver-mask': false };
 const MODELS = ['reindeer', 'sleigh', 'driver'];
 
 export async function loadAssets(onProgress = () => {}) {

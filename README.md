@@ -49,8 +49,8 @@ runs the rules and an automatic player in Node. `tools/check/play.cjs keys|touch
 | `src/sim` | Rules without a browser: valley, sleigh, star hunt, race, automatic player |
 | `src/render` | Everything drawn: sky, snow, trees, village, sleighs, effects |
 | `src/ui`, `src/audio`, `src/core` | Panels, sound, input and helpers |
-| `assets` | Pictures and models, made by `tools/make-snow.py` and `tools/build-models.py` |
-| `raw` | The four-view pictures the models are made from |
+| `assets` | Pictures and models, made by `make-snow.py`, `make-scenery.py` and `build-models.py` in `tools` |
+| `raw` | The original pictures |
 | `docs/image-prompts.md` | Prompts for better pictures (Hungarian) |
 
 ## License

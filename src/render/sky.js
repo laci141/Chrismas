@@ -56,8 +56,8 @@ export class Sky {
     map.wrapS = THREE.MirroredRepeatWrapping;
     map.repeat.x = 6;
     map.needsUpdate = true;
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1180, 1180, 400, 64, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false, color: '#6d80b4', alphaTest: 0.5 }));
-    ring.position.y = 90;
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1180, 1180, 384, 72, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false, color: new THREE.Color(1.5, 1.75, 2.5), alphaTest: 0.5 }));
+    ring.position.y = 122;
     ring.renderOrder = -9;
     scene.add(ring);
   }

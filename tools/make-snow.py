@@ -73,18 +73,6 @@ def rock(name, amount):
     save(f'{name}.webp', cover(grey, mask, np.clip(light + .35, 0, 1)), 78)
 
 
-def panorama(name):
-    a = load(f'{name}.webp')
-    rgb, al = a[..., :3], a[..., 3]
-    light = rgb.mean(-1)
-    top = np.argmax(al > .5, 0)
-    depth = np.clip((np.arange(a.shape[0])[:, None] - top[None]) / a.shape[0], 0, 1)
-    relief = light - gaussian_filter(light, 12)
-    mask = step(.1, .75, .85 - depth * .9 + relief * 5)
-    base = (rgb * .3 + light[..., None] * .7) * np.array([.78, .90, 1.12])
-    save(f'{name}.webp', np.dstack([cover(base, mask, np.clip(light * 1.3 + .1, 0, 1)), al]))
-
-
 def timbered():
     """Snow on the roofs only. Corners are pixels of the texture, which starts at (30, 136) of the raw picture."""
     a = load('timbered.webp')
@@ -110,7 +98,6 @@ def timbered():
 for p in ('cedar', 'pine'):
     plant(p)
 rock('cliff', .03)
-panorama('range')
 timbered()
 # The sky in its full size, fading to black at the edges so that it melts into the dome.
 sky = np.asarray(Image.open(SKY).convert('RGB')).astype(np.float32) / 255
@@ -118,8 +105,7 @@ h, w = sky.shape[:2]
 y, x = np.mgrid[0:h, 0:w]
 edge = np.minimum(step(0, .16, np.minimum(x, w - 1 - x) / w), step(0, .2, np.minimum(y, h - 1 - y) / h))
 save('sky-milkyway.webp', sky * edge[..., None], 84)
-# Wood for the market stalls, from Ashfall.
-save('planks.webp', np.asarray(Image.open(ASHFALL / 'planks.webp').convert('RGB')).astype(np.float32) / 255, 80, (512, 512))
+# Barrels beside the market stalls, from Ashfall.
 things = np.asarray(Image.open(ASHFALL / 'things.webp').convert('RGBA'))
 marks, _ = label(things[..., 3] > 128)
 barrel = [o for o in find_objects(marks) if 300 < o[1].start < 420 and o[0].stop - o[0].start > 200][0]

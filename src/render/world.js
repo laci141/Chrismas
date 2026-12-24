@@ -39,7 +39,7 @@ export class World {
     this.scene.add(this.lantern);
 
     this.sky = new Sky(this.scene, pictures['sky-milkyway']);
-    this.sky.addMountains(this.scene, pictures.range);
+    this.sky.addMountains(this.scene, pictures.mountains);
     this.village = new Village(this.scene, valley, pictures, this.clock, sprite);
     buildGround(this.scene, valley, pictures.cliff, this.village.lampData);
     plantTrees(this.scene, valley.trees, pictures, this.clock);

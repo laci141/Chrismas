@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 
 const CANOPY = 256; // square at the lower right of every plant picture
-const KINDS = { cedar: { height: 13, root: 0.5 }, pine: { height: 10, root: 0.354 } };
+const KINDS = { spruce: { height: 14.5, root: 0.5 }, cedar: { height: 13, root: 0.5 }, pine: { height: 10, root: 0.354 } };
+const kindOf = (t, i) => (t.pine ? 'pine' : i % 4 ? 'spruce' : 'cedar');
 
 export function starGeometry({ height, root }, image) {
   const share = (image.width - CANOPY) / image.width;
@@ -82,7 +83,7 @@ export function treeMaterial(map, normals, tall, time) {
 export function plantTrees(scene, trees, pictures, time) {
   const object = new THREE.Object3D();
   for (const [name, kind] of Object.entries(KINDS)) {
-    const list = trees.filter((t) => t.pine === (name === 'pine'));
+    const list = trees.filter((t, i) => kindOf(t, i) === name);
     const map = pictures[name];
     const mesh = new THREE.InstancedMesh(starGeometry(kind, map.image), treeMaterial(map, pictures[`${name}-normal`], kind.height, time), list.length);
     list.forEach((t, i) => {
@@ -91,7 +92,7 @@ export function plantTrees(scene, trees, pictures, time) {
       object.scale.setScalar(t.scale);
       object.updateMatrix();
       mesh.setMatrixAt(i, object.matrix);
-      mesh.setColorAt(i, new THREE.Color(t.tone, t.tone, t.tone));
+      mesh.setColorAt(i, new THREE.Color().setScalar(t.tone * (name === 'spruce' ? 1.7 : 1)));
     });
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -99,11 +100,12 @@ export function plantTrees(scene, trees, pictures, time) {
   }
 }
 
-/** One big tree on its own. */
+/** The decorated tree in the middle of the village. */
 export function bigTree(pictures, time, height) {
-  const kind = KINDS.cedar;
-  const mesh = new THREE.InstancedMesh(starGeometry(kind, pictures.cedar.image), treeMaterial(pictures.cedar, pictures['cedar-normal'], kind.height, time), 1);
-  mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(height / kind.height, height / kind.height, height / kind.height).setPosition(0, -0.3, 0));
+  const map = pictures['christmas-tree'];
+  const mesh = new THREE.InstancedMesh(starGeometry({ height, root: 0.5 }, map.image), treeMaterial(map, pictures['christmas-tree-normal'], height * 3, time), 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4().setPosition(0, -0.3, 0));
+  mesh.setColorAt(0, new THREE.Color(1.6, 1.6, 1.6));
   mesh.castShadow = true;
   mesh.frustumCulled = false;
   return mesh;

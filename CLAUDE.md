@@ -16,6 +16,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 - `Valley.heightAt` uses exactly the triangles of the drawn ground. Change both together.
 - Anything solid goes in with `valley.addSolid`. Trees, rocks and stars keep away from it by themselves.
 - `tools/build-models.py` makes `reindeer`, `sleigh` and `driver` from `raw/`. The joints of the legs stand twice: in the script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
+- `tools/make-scenery.py` cuts village, stalls, presents, mountains and trees; `src/render/buildings.js` folds the fronts into buildings, in pixels of the picture at 2576 wide.
 - The sky picture must fade to black at its edges (`tools/make-snow.py` does it).
 
 ## Tests
@@ -26,4 +27,3 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 ## Next
 
 - Online race with friends (Cloudflare Durable Objects), to be discussed first.
-- Better pictures from `docs/image-prompts.md`: decorated tree, market stalls, church and cabins, spruce, mountains, presents.

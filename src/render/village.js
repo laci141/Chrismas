@@ -2,10 +2,14 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createRng } from '../core/math.js';
+import { buildingGeometry, giftGeometry, stallGeometry } from './buildings.js';
 import { houseGeometry } from './houses.js';
 import { bigTree } from './trees.js';
 
-const TREE = 19;
+const TREE = 17;
+// Which houses are not half-timbered; the others follow the plan of the valley.
+const SPECIAL = { 1: 'bakery', 3: 'church', 5: 'cabin', 7: 'chalet', 9: 'cabin', 11: 'chalet' };
 const BULBS = ['#ffb347', '#ff5a4a', '#ffd97a', '#6fd08c', '#7fb4ff'];
 
 export function glowSprite() {
@@ -54,15 +58,25 @@ export function starShape(r = 1, inner = 0.45, depth = 0.3) {
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.08 * r, bevelThickness: 0.1 * r, bevelSegments: 1 }).translate(0, 0, -depth / 2);
 }
 
+function photo(map, glow) {
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, emissiveMap: glow, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.9 });
+  // The snow all around lights the shaded sides a little.
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.13, .15, .21);'); };
+  return m;
+}
+
 export class Village {
   constructor(scene, valley, pictures, time, sprite) {
     this.lit = new Float32Array(12);
     this.lampData = valley.houses.map((h) => new THREE.Vector3(h.x + Math.sin(h.h) * 5, h.z + Math.cos(h.h) * 5, 0));
     this.lampData.push(new THREE.Vector3(0, 0, 0));
     const shapes = [0, 1, 2, 3].map(houseGeometry);
-    this.houses = valley.houses.map((h) => {
-      const material = new THREE.MeshStandardMaterial({ map: pictures.timbered, emissiveMap: pictures['timbered-glow'], emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.9 });
-      const mesh = new THREE.Mesh(shapes[h.kind], material);
+    const special = Object.fromEntries([...new Set(Object.values(SPECIAL))].map((name) => [name, buildingGeometry(name)]));
+    this.houses = valley.houses.map((h, i) => {
+      const name = SPECIAL[i];
+      const mesh = name
+        ? new THREE.Mesh(special[name], photo(pictures.village, pictures['village-glow']))
+        : new THREE.Mesh(shapes[h.kind], photo(pictures.timbered, pictures['timbered-glow']));
       mesh.position.set(h.x, 0, h.z);
       mesh.rotation.y = h.h;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -71,11 +85,11 @@ export class Village {
     });
     scene.add(bigTree(pictures, time, TREE));
     const bulbs = [];
-    for (let i = 0; i < 230; i++) {
-      const k = i / 230;
-      const a = i * 0.62;
-      const r = (1 - k) * 4.1 + 0.25;
-      bulbs.push({ x: Math.sin(a) * r, y: 3.6 + k * (TREE - 4.4), z: Math.cos(a) * r, color: BULBS[i % 5], from: 0.03 + k * 0.92 });
+    for (let i = 0; i < 190; i++) {
+      const k = 1 - Math.sqrt(1 - i / 190);
+      const a = i * 2.4; // the golden angle spreads them evenly
+      const r = (1 - k) * 4.7 + 0.2;
+      bulbs.push({ x: Math.sin(a) * r, y: 2.9 + k * (TREE - 3.6), z: Math.cos(a) * r, color: BULBS[i % 5], from: 0.03 + k * 0.92 });
     }
     // Garlands from every house to the tree; each one belongs to its house.
     valley.houses.forEach((h, n) => {
@@ -97,43 +111,36 @@ export class Village {
   }
 
   #market(scene, valley, pictures, bulbs) {
-    for (const t of [pictures.planks, pictures.barrel]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    const wood = new THREE.MeshStandardMaterial({ map: pictures.planks, color: '#d8b48c', roughness: 0.9 });
     const barrel = new THREE.MeshStandardMaterial({ map: pictures.barrel, roughness: 0.85 });
-    const snow = new THREE.MeshStandardMaterial({ color: '#e9efff', roughness: 0.95 });
-    const goods = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-    this.stallLight = new THREE.MeshStandardMaterial({ color: '#6b4a2a', emissive: '#ffae52', emissiveIntensity: 0.5 });
-    const box = (w, h, d, x, y, z, tilt = 0) => new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z).toNonIndexed();
-    const posts = [];
-    for (const x of [-1.75, 1.75]) for (const z of [-0.85, 0.95]) posts.push(box(0.12, 2.5, 0.12, x, 1.25, z));
-    const frame = mergeGeometries([...posts, box(3.6, 1, 0.12, 0, 0.5, 0.9), box(3.6, 0.1, 0.7, 0, 1.04, 0.72), box(3.6, 2.4, 0.08, 0, 1.2, -0.9), box(4.1, 0.09, 2.7, 0, 2.62, 0, 0.16)]);
-    const cap = mergeGeometries([box(4.15, 0.24, 2.75, 0, 2.78, 0, 0.16), box(0.5, 0.1, 0.4, -1.3, 1.13, 0.72)]);
-    const pile = [];
-    for (let i = 0; i < 17; i++) {
-      const g = i % 3 ? new THREE.SphereGeometry(0.13, 8, 6).toNonIndexed() : box(0.26, 0.26, 0.26, 0, 0, 0);
-      g.translate(-0.9 + (i % 9) * 0.29, 1.22 + (i > 8 ? 0.16 : 0), 0.62 + (i % 2) * 0.2);
-      const c = new THREE.Color(['#c22a38', '#e0b04a', '#2f7d4f', '#d9deea', '#3a63b5'][i % 5]).toArray();
-      g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 3 }, (_, k) => c[k % 3]), 3));
-      pile.push(g);
-    }
-    const heap = mergeGeometries(pile);
-    const lamp = mergeGeometries([-1.1, 0, 1.1].map((x) => new THREE.SphereGeometry(0.11, 8, 6).toNonIndexed().translate(x, 2.25, 0.8)));
-    // The lathe gives the staves their belly; the picture goes round twice.
+    pictures.barrel.wrapS = pictures.barrel.wrapT = THREE.RepeatWrapping;
+    this.stallLight = photo(pictures.stalls, pictures['stalls-glow']);
+    const shapes = [0, 1, 2].map(stallGeometry);
+    // The lathe gives the staves their belly; the picture goes round several times.
     const cask = new THREE.LatheGeometry([[0, 0], [0.34, 0], [0.43, 0.32], [0.45, 0.5], [0.43, 0.68], [0.34, 1], [0.33, 0.96], [0, 0.95]].map((p) => new THREE.Vector2(...p)), 16);
     for (let i = 0; i < cask.attributes.uv.count; i++) cask.attributes.uv.setXY(i, cask.attributes.uv.getX(i) * 3, cask.attributes.position.getY(i));
-    for (const s of valley.stalls) {
+    valley.stalls.forEach((s, n) => {
       const stall = new THREE.Group();
-      const parts = [[frame, wood], [cap, snow], [heap, goods], [lamp, this.stallLight], [cask, barrel], [cask, barrel]].map(([g, m]) => new THREE.Mesh(g, m));
-      parts[4].position.set(2.35, 0, 0.5);
-      parts[5].position.set(2.6, 0, -0.5);
+      const parts = [new THREE.Mesh(shapes[n % 3], this.stallLight), new THREE.Mesh(cask, barrel), new THREE.Mesh(cask, barrel)];
+      parts[1].position.set(2.4, 0, 0.6);
+      parts[2].position.set(2.6, 0, -0.45);
       for (const p of parts) p.castShadow = p.receiveShadow = true;
       stall.add(...parts);
       stall.position.set(s.x, 0, s.z);
       stall.rotation.y = s.h;
       scene.add(stall);
       stall.updateMatrixWorld();
-      for (let k = 0; k < 9; k++) { const v = new THREE.Vector3(-1.9 + k * 0.475, 2.42 - Math.sin((k / 8) * Math.PI) * 0.12, 1.36).applyMatrix4(stall.matrixWorld); bulbs.push({ x: v.x, y: v.y, z: v.z, color: BULBS[k % 5], from: 0.02 }); }
-    }
+      for (let k = 0; k < 7; k++) { const v = new THREE.Vector3(-2.1 + k * 0.7, 3.25 + (1 - Math.abs(k - 3) / 3) * 0.85, 1.25).applyMatrix4(stall.matrixWorld); bulbs.push({ x: v.x, y: v.y, z: v.z, color: BULBS[k % 5], from: 0.02 }); }
+    });
+    // Presents under the big tree.
+    const rng = createRng(24);
+    const pile = Array.from({ length: 30 }, (_, i) => {
+      const a = (i / 30) * Math.PI * 2 + rng() * 0.2;
+      const r = 1.7 + (i % 3) * 0.75 + rng() * 0.3;
+      return giftGeometry(i, 0.75 + rng() * 0.55).rotateY(a + (rng() - 0.5) * 0.9).translate(Math.sin(a) * r, 0, Math.cos(a) * r);
+    });
+    const gifts = new THREE.Mesh(mergeGeometries(pile), new THREE.MeshStandardMaterial({ map: pictures.gifts, alphaTest: 0.5, roughness: 0.5 }));
+    gifts.castShadow = gifts.receiveShadow = true;
+    scene.add(gifts);
   }
 
   update(time, dt, home, camera) {
@@ -147,7 +154,7 @@ export class Village {
     this.light.intensity = share * 170;
     this.top.material.emissiveIntensity = home >= 12 ? 3.4 : 0.05 + share * 0.5;
     this.top.rotation.y = Math.atan2(camera.position.x, camera.position.z);
-    this.stallLight.emissiveIntensity = 0.5 + share * 2.2;
+    this.stallLight.emissiveIntensity = 0.55 + share * 0.9;
     this.bulbs.uniforms.uHome.value += (share - this.bulbs.uniforms.uHome.value) * Math.min(1, dt * 1.5);
     this.bulbs.uniforms.uTime.value = time;
   }

@@ -1,9 +1,10 @@
-// Sleighs, drivers and reindeer. The three models come from photographs (tools/build-models.py), presents
-// and reins are simple shapes. Everything of one kind is drawn at once; the legs of the reindeer are moved
+// Sleighs, drivers and reindeer. The three models come from photographs (tools/build-models.py), reins
+// and straps are simple shapes. Everything of one kind is drawn at once; the legs of the reindeer are moved
 // on the graphics card.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { giftGeometry } from './buildings.js';
 
 const SEAT = [0, 1.01, -0.57]; // where the driver sits in the sleigh
 
@@ -29,18 +30,15 @@ class Bench {
 
 const curve = (points, r, n = 18, sides = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n, r, sides);
 
-/** Presents on the floor, reins and the straps to the animals. */
+/** Presents on the floor of the sleigh. */
+function giftsGeometry() {
+  return mergeGeometries([[0, -0.27, 0.56, 0.5, 0.46, 0.2], [1, 0.24, 0.56, 0.55, 0.42, -0.3], [4, 0.36, 0.56, 0.2, 0.36, 0.5], [2, -0.02, 0.84, 0.52, 0.4, 0.5], [3, -0.4, 0.56, 0.18, 0.3, -0.2]]
+    .map(([kind, x, y, z, size, turn]) => giftGeometry(kind, size).rotateY(turn).translate(x, y, z)));
+}
+
+/** Reins and the straps to the animals. */
 function cargoGeometry() {
   const b = new Bench();
-  for (const [x, y, z, size, turn, color, ribbon] of [
-    [-0.27, 0.74, 0.5, 0.36, 0.2, '#2f7d4f', '#f0d79a'], [0.2, 0.71, 0.55, 0.3, -0.3, '#dfe4f0', '#c22a38'], [0.33, 0.7, 0.24, 0.27, 0.5, '#7a3fa0', '#f3e2b0'],
-    [-0.02, 1.02, 0.52, 0.27, 0.6, '#3c62b8', '#f0c04a'], [-0.38, 0.67, 0.2, 0.22, -0.2, '#d59a35', '#8c1f2c'], [0.3, 0.96, 0.5, 0.2, 0.1, '#b8303c', '#f4f4fa']]) {
-    const at = { at: [x, y, z], turn: [0, turn, 0] };
-    b.add(new THREE.BoxGeometry(size, size, size), color, at);
-    b.add(new THREE.BoxGeometry(size * 1.02, size * 1.02, size * 0.17), ribbon, at);
-    b.add(new THREE.BoxGeometry(size * 0.17, size * 1.02, size * 1.02), ribbon, at);
-    for (const side of [-1, 1]) b.add(new THREE.TorusGeometry(size * 0.16, size * 0.045, 5, 9), ribbon, { at: [x + side * Math.cos(turn) * size * 0.14, y + size * 0.6, z - side * Math.sin(turn) * size * 0.14], turn: [0, turn, side * 0.5] });
-  }
   for (const x of [-1, 1]) {
     b.add(curve([[x * 0.3, 1.6, 0.08], [x * 0.42, 1.5, 1.2], [x * 0.56, 1.22, 2.6], [x * 0.62, 1.15, 3.75]], 0.012, 14, 4), '#4a2418');
     for (const d of [-0.26, 0.26]) b.add(curve([[x * 0.5, 0.56, 1.74], [x * 0.6 + d * 0.7, 0.72, 2.6], [x * 0.62 + d, 0.86, 3.7]], 0.016, 8, 4), '#5c1a20');
@@ -73,9 +71,9 @@ const LEGS = /* glsl */ `
   } else { float head = smoothstep(.55, 1.05, position.z); transformed.y += sin(aGait.x * 2. + .8) * .045 * aGait.y * head; transformed.z += sin(aGait.x * 2.) * .02 * aGait.y * head; }
   transformed.y += abs(sin(aGait.x)) * .085 * aGait.y;`;
 
-/** kind: 'photo' for sleigh and driver, 'deer', 'cargo'. `gain` brings painted parts to the brightness of the paint. */
+/** kind: 'photo' for sleigh and driver, 'deer', 'gifts', 'cargo'. `gain` brings painted parts to the brightness of the paint. */
 function material(kind, ghost, map = null, mask = null, gain = 1) {
-  const m = new THREE.MeshStandardMaterial({ map, vertexColors: kind === 'cargo', roughness: kind === 'deer' ? 0.9 : 0.62, transparent: ghost, opacity: ghost ? 0.42 : 1, depthWrite: !ghost });
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: kind === 'cargo', roughness: kind === 'deer' ? 0.9 : 0.62, alphaTest: kind === 'gifts' ? 0.5 : 0, transparent: ghost, opacity: ghost ? 0.42 : 1, depthWrite: !ghost });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uMask: { value: mask }, uGain: { value: gain } });
     shader.vertexShader = shader.vertexShader
@@ -111,10 +109,11 @@ export class Fleet {
     this.sleighs = make(photoGeometry(models.sleigh), count, 'photo', pictures.sleigh, pictures['sleigh-mask'], 8);
     this.drivers = make(photoGeometry(models.driver, SEAT), count, 'photo', pictures.driver, pictures['driver-mask'], 3.4);
     this.cargo = make(cargoGeometry(), count, 'cargo');
+    this.gifts = make(giftsGeometry(), count, 'gifts', pictures.gifts);
     this.deer = make(photoGeometry(models.reindeer), count * 2, 'deer', pictures.reindeer);
     this.deer.geometry.setAttribute('aGait', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 2));
     // Everything that stands where the sleigh stands shares its places.
-    this.drivers.instanceMatrix = this.cargo.instanceMatrix = this.sleighs.instanceMatrix;
+    this.drivers.instanceMatrix = this.cargo.instanceMatrix = this.gifts.instanceMatrix = this.sleighs.instanceMatrix;
     this.object = new THREE.Object3D();
     this.object.rotation.order = 'YXZ';
     this.tilt = Array.from({ length: count }, () => ({ pitch: 0, roll: 0, swing: 0 }));
@@ -130,7 +129,7 @@ export class Fleet {
     for (const m of [this.sleighs, this.drivers, this.deer]) m.geometry.attributes.aTint.needsUpdate = true;
   }
 
-  show(n) { this.sleighs.count = this.drivers.count = this.cargo.count = n; this.deer.count = n * 2; }
+  show(n) { this.sleighs.count = this.drivers.count = this.cargo.count = this.gifts.count = n; this.deer.count = n * 2; }
 
   /** `pose`: x, y, z, h, steer, speed, gait, air. */
   set(i, pose, valley, dt) {
