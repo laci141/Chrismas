@@ -1,0 +1,121 @@
+// Star hunt: twelve stars have fallen into the valley. Bring them to the village tree. Every star on
+// board makes the sleigh heavier and looser, and a hard crash throws one off.
+
+import { createRng } from '../core/math.js';
+import { headFor } from './pilot.js';
+import { Sleigh } from './sleigh.js';
+import { DROP } from './valley.js';
+
+export const STARS = 12;
+export const CARRY = 4;
+export const CRASH = 11; // m/s into something solid
+
+/** Same day, same sky for everybody: 20261224 for 24 December 2026. */
+export const daySeed = (date = new Date()) => date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+
+export function scatterStars(valley, seed) {
+  const rng = createRng(seed);
+  const turn = rng() * Math.PI * 2;
+  const stars = [];
+  for (let i = 0; i < STARS; i++) {
+    for (let tries = 0; ; tries++) {
+      const a = turn + ((i + rng() * 0.8) / STARS) * Math.PI * 2;
+      const r = (i % 3 === 0 ? 120 : i % 3 === 1 ? 205 : 290) + rng() * 75;
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+      const steep = Math.hypot(...valley.slopeAt(x, z));
+      if (tries < 400 && (steep > 0.42 || !valley.free(x, z, 4.5) || stars.some((s) => Math.hypot(s.x - x, s.z - z) < 48))) continue;
+      stars.push({ id: i, x, z, y: valley.heightAt(x, z), state: 'fallen' });
+      break;
+    }
+  }
+  return stars;
+}
+
+/** Metres of a sensible round trip; the medals are measured with it, so a wide day is not unfair. */
+export function parDistance(stars) {
+  const left = [...stars];
+  let [x, z, on, sum] = [0, 0, 0, 0];
+  while (left.length || on) {
+    const home = Math.hypot(x, z);
+    if (on === CARRY || !left.length) { sum += home; x = z = on = 0; continue; }
+    left.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    const next = left.shift();
+    sum += Math.hypot(next.x - x, next.z - z);
+    ({ x, z } = next);
+    on++;
+  }
+  return sum;
+}
+
+export class Hunt {
+  constructor(valley, { seed = daySeed() } = {}) {
+    this.kind = 'hunt';
+    this.valley = valley;
+    this.seed = seed;
+    this.stars = scatterStars(valley, seed);
+    const par = parDistance(this.stars);
+    this.medals = { gold: par / 15.5, silver: par / 12, bronze: par / 8 };
+    this.player = new Sleigh(valley).place(0, -20, Math.PI);
+    this.sleighs = [this.player];
+    this.time = 0;
+    this.home = 0;
+    this.done = false;
+    this.events = [];
+  }
+
+  get carried() { return this.stars.filter((s) => s.state === 'carried'); }
+
+  medalFor(time) { return ['gold', 'silver', 'bronze'].find((m) => time <= this.medals[m]) ?? 'finished'; }
+
+  step(dt, input) {
+    const p = this.player;
+    p.step(dt, input);
+    if (this.done) return;
+    this.time += dt;
+    const carried = this.carried;
+    for (const s of this.stars) {
+      s.wait = Math.max(0, (s.wait ?? 0) - dt);
+      if (s.state !== 'fallen' || s.wait || carried.length >= CARRY || Math.hypot(s.x - p.x, s.z - p.z) > 4.2) continue;
+      s.state = 'carried';
+      carried.push(s);
+      p.tank = Math.min(1, p.tank + 0.3);
+      this.events.push({ type: 'pick', star: s, count: carried.length });
+    }
+    if (p.hit > CRASH && carried.length) {
+      const s = carried.pop();
+      Object.assign(s, { state: 'fallen', wait: 1.2, ...this.#beside(p) });
+      s.y = this.valley.heightAt(s.x, s.z);
+      this.events.push({ type: 'spill', star: s });
+    }
+    if (carried.length && Math.hypot(p.x, p.z) < DROP) {
+      for (const s of carried) {
+        s.state = 'home';
+        s.house = this.home++;
+      }
+      this.events.push({ type: 'deliver', stars: [...carried], home: this.home });
+      p.tank = 1;
+      if (this.home === STARS) {
+        this.done = true;
+        this.events.push({ type: 'finish', time: this.time, medal: this.medalFor(this.time) });
+      }
+    }
+    p.load = this.carried.length;
+  }
+
+  #beside(p) {
+    for (let k = 0; k < 24; k++) {
+      const a = p.h + Math.PI + (k % 2 ? 1 : -1) * k * 0.26;
+      const at = { x: p.x + Math.sin(a) * 9, z: p.z + Math.cos(a) * 9 };
+      if (this.valley.free(at.x, at.z, 2.5)) return at;
+    }
+    return { x: p.x, z: p.z };
+  }
+
+  /** Input of a simple player: next star, home when full. */
+  auto() {
+    const p = this.player;
+    const open = this.stars.filter((s) => s.state === 'fallen').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const goal = this.carried.length === CARRY || !open.length ? { x: 0, z: 0 } : open[0];
+    return headFor(p, goal.x, goal.z);
+  }
+}

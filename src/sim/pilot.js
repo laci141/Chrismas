@@ -1,0 +1,40 @@
+// Drives a sleigh along the trail with the same controls a player has.
+
+import { clamp, wrapAngle } from '../core/math.js';
+
+export function followTrail(sleigh, s, lane, temper = 1) {
+  const { valley } = sleigh;
+  const v = Math.max(0, sleigh.speed);
+  const goal = valley.trail(s + 9 + v * 0.55, lane);
+  const turn = wrapAngle(Math.atan2(goal.x - sleigh.x, goal.z - sleigh.z) - sleigh.h);
+  let bend = 0;
+  for (let k = 8; k < 12 + v * 1.3; k += 6) bend = Math.max(bend, Math.abs(valley.trail(s + k).k));
+  const limit = (1.24 * temper) / Math.max(bend, 0.004);
+  return {
+    steer: clamp(turn * 2.6, -1, 1),
+    gas: v < limit ? 1 : 0,
+    brake: v > limit * 1.2 ? 1 : 0,
+    drift: false,
+    boost: sleigh.tank > 0.3 && bend < 0.012 && Math.abs(turn) < 0.15 && v < limit,
+  };
+}
+
+/** Heads straight for a point and steers around trees. Used by the tests and the picture behind the menu. */
+export function headFor(sleigh, x, z) {
+  const straight = Math.atan2(x - sleigh.x, z - sleigh.z);
+  let best = 1e9;
+  let way = straight;
+  for (let k = -8; k <= 8; k++) {
+    const h = straight + k * 0.17;
+    let cost = Math.abs(k) * 0.16 + Math.abs(wrapAngle(h - sleigh.h)) * 0.25;
+    for (const d of [5, 9, 14, 20]) {
+      if (d > Math.hypot(x - sleigh.x, z - sleigh.z)) break;
+      if (!sleigh.valley.free(sleigh.x + Math.sin(h) * d, sleigh.z + Math.cos(h) * d, 2.4)) cost += 26 / d;
+    }
+    if (cost < best) { best = cost; way = h; }
+  }
+  const turn = wrapAngle(way - sleigh.h);
+  const far = Math.hypot(x - sleigh.x, z - sleigh.z);
+  const slow = Math.abs(turn) > 0.9 && sleigh.speed > 9;
+  return { steer: clamp(turn * 2.4, -1, 1), gas: slow || (far < 22 && sleigh.speed > 14) ? 0 : 1, brake: slow ? 1 : 0, drift: false, boost: false };
+}

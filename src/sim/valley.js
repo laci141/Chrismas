@@ -1,0 +1,219 @@
+// The valley: height of the ground, the race trail, the village and everything solid.
+// Runs in Node without a browser. Metres; heading h points along (sin h, cos h) in (x, z).
+
+import { clamp, createRng, fbm2, lerp, mod, smoothstep, wrapAngle } from '../core/math.js';
+
+export const CELL = 4;
+export const N = 257; // grid points per side
+export const HALF = ((N - 1) * CELL) / 2;
+export const VILLAGE = 74; // radius of the flat village ground
+export const RIM = 424; // where the valley ends
+export const TRAIL_HALF = 8; // half width of the groomed trail
+export const DROP = 13; // radius around the village tree where stars are handed over
+
+const CORNERS = [[-60, -116], [60, -120], [168, -172], [262, -120], [252, 0], [312, 95], [245, 200], [122, 168], [36, 232], [-70, 300], [-188, 236], [-172, 122], [-255, 45], [-300, -80], [-206, -168]];
+const DS = 3;
+const JUMPS = [0.2, 0.46, 0.79]; // share of the lap where a kicker stands
+
+function spline(points) {
+  const dense = [];
+  const n = points.length;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, d] = [-1, 0, 1, 2].map((k) => points[mod(i + k, n)]);
+    for (let k = 0; k < 60; k++) {
+      const t = k / 60;
+      dense.push([0, 1].map((m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t ** 3)));
+    }
+  }
+  return dense;
+}
+
+export class Valley {
+  constructor(seed = 1224) {
+    this.seed = seed;
+    this.#layTrail();
+    this.#raise();
+    this.cells = new Map();
+    this.solids = [];
+    this.#build();
+    this.#plant();
+  }
+
+  #wild(x, z) {
+    const r = Math.hypot(x, z);
+    const hills = (fbm2(x * 0.0085 + 40, z * 0.0085 + 11, 4) - 0.5) * 46 + (fbm2(x * 0.034, z * 0.034 + 70, 2) - 0.5) * 5;
+    const crags = 0.65 + 0.7 * fbm2(x * 0.017 + 5, z * 0.017 + 90, 3);
+    return hills * smoothstep(VILLAGE, VILLAGE + 90, r) + smoothstep(RIM - 70, HALF, r) * 150 * crags;
+  }
+
+  #layTrail() {
+    const dense = spline(CORNERS);
+    const at = [0];
+    for (let i = 1; i <= dense.length; i++) {
+      const [a, b] = [dense[i - 1], dense[i % dense.length]];
+      at.push(at[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+    }
+    const count = Math.round(at.at(-1) / DS);
+    this.length = at.at(-1);
+    this.ds = this.length / count;
+    this.count = count;
+    this.px = new Float32Array(count);
+    this.pz = new Float32Array(count);
+    this.ph = new Float32Array(count);
+    this.pk = new Float32Array(count);
+    for (let i = 0, k = 0; i < count; i++) {
+      const s = i * this.ds;
+      while (at[k + 1] < s) k++;
+      const t = (s - at[k]) / (at[k + 1] - at[k]);
+      const [a, b] = [dense[k], dense[(k + 1) % dense.length]];
+      this.px[i] = lerp(a[0], b[0], t);
+      this.pz[i] = lerp(a[1], b[1], t);
+    }
+    const next = (i) => mod(i, count);
+    for (let i = 0; i < count; i++) this.ph[i] = Math.atan2(this.px[next(i + 1)] - this.px[next(i - 1)], this.pz[next(i + 1)] - this.pz[next(i - 1)]);
+    for (let i = 0; i < count; i++) this.pk[i] = wrapAngle(this.ph[next(i + 2)] - this.ph[next(i - 2)]) / (4 * this.ds);
+    const raw = Array.from(this.px, (x, i) => this.#wild(x, this.pz[i]));
+    const reach = Math.round(26 / this.ds);
+    this.py = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += raw[next(i + k)];
+      this.py[i] = sum / (2 * reach + 1);
+    }
+    this.jumps = JUMPS.map((share) => share * this.length);
+    for (const s of this.jumps) {
+      for (let i = 0; i < count; i++) {
+        const d = mod(i * this.ds - s + this.length / 2, this.length) - this.length / 2;
+        if (d > -26 && d <= 0) this.py[i] += 3.1 * smoothstep(-26, 0, d);
+        else if (d > 0 && d < 8) this.py[i] += 3.1 * (1 - smoothstep(0, 8, d));
+      }
+    }
+  }
+
+  #raise() {
+    const { count } = this;
+    const near = new Float32Array(N * N).fill(1e9);
+    const which = new Int32Array(N * N).fill(-1);
+    const reach = 40;
+    for (let i = 0; i < count; i++) {
+      const [x, z] = [this.px[i], this.pz[i]];
+      for (let gz = Math.ceil((z - reach + HALF) / CELL); gz <= (z + reach + HALF) / CELL; gz++) {
+        for (let gx = Math.ceil((x - reach + HALF) / CELL); gx <= (x + reach + HALF) / CELL; gx++) {
+          if (gx < 0 || gz < 0 || gx >= N || gz >= N) continue;
+          const d = Math.hypot(gx * CELL - HALF - x, gz * CELL - HALF - z);
+          const k = gz * N + gx;
+          if (d < near[k]) { near[k] = d; which[k] = i; }
+        }
+      }
+    }
+    this.ground = new Float32Array(N * N);
+    for (let gz = 0; gz < N; gz++) {
+      for (let gx = 0; gx < N; gx++) {
+        const k = gz * N + gx;
+        const [x, z] = [gx * CELL - HALF, gz * CELL - HALF];
+        let y = this.#wild(x, z);
+        if (which[k] >= 0) {
+          const i = which[k];
+          const along = (x - this.px[i]) * Math.sin(this.ph[i]) + (z - this.pz[i]) * Math.cos(this.ph[i]);
+          const j = mod(i + Math.sign(along), count);
+          const road = lerp(this.py[i], this.py[j], clamp(Math.abs(along) / this.ds, 0, 1));
+          y = lerp(road, y, smoothstep(TRAIL_HALF + 4, 34, near[k]));
+        }
+        this.ground[k] = y;
+      }
+    }
+  }
+
+  /** Height of the ground, on exactly the same triangles as the drawn mesh. */
+  heightAt(x, z) {
+    const fx = clamp((x + HALF) / CELL, 0, N - 1.001);
+    const fz = clamp((z + HALF) / CELL, 0, N - 1.001);
+    const [ix, iz] = [Math.floor(fx), Math.floor(fz)];
+    const [u, v] = [fx - ix, fz - iz];
+    const k = iz * N + ix;
+    const g = this.ground;
+    return u + v <= 1
+      ? g[k] + (g[k + 1] - g[k]) * u + (g[k + N] - g[k]) * v
+      : g[k + N + 1] + (g[k + N] - g[k + N + 1]) * (1 - u) + (g[k + 1] - g[k + N + 1]) * (1 - v);
+  }
+
+  slopeAt(x, z, d = 3) {
+    return [(this.heightAt(x + d, z) - this.heightAt(x - d, z)) / (2 * d), (this.heightAt(x, z + d) - this.heightAt(x, z - d)) / (2 * d)];
+  }
+
+  /** Point on the trail: s metres along, d metres to the left. */
+  trail(s, d = 0) {
+    const f = mod(s, this.length) / this.ds;
+    const i = Math.floor(f) % this.count;
+    const j = (i + 1) % this.count;
+    const t = f - Math.floor(f);
+    const h = this.ph[i] + wrapAngle(this.ph[j] - this.ph[i]) * t;
+    return { x: lerp(this.px[i], this.px[j], t) + Math.cos(h) * d, z: lerp(this.pz[i], this.pz[j], t) - Math.sin(h) * d, h, k: lerp(this.pk[i], this.pk[j], t) };
+  }
+
+  /** Nearest trail position. With `from` only about 40 m either way are searched, so nobody can skip a loop. */
+  nearest(x, z, from = null) {
+    let best = 1e9;
+    let at = 0;
+    const [a, b] = from === null ? [0, this.count] : [Math.floor(from / this.ds) - 14, Math.floor(from / this.ds) + 15];
+    for (let i = a; i < b; i++) {
+      const k = mod(i, this.count);
+      const d = (this.px[k] - x) ** 2 + (this.pz[k] - z) ** 2;
+      if (d < best) { best = d; at = k; }
+    }
+    const h = this.ph[at];
+    const along = clamp((x - this.px[at]) * Math.sin(h) + (z - this.pz[at]) * Math.cos(h), -this.ds, this.ds);
+    return { s: mod(at * this.ds + along, this.length), d: (x - this.px[at]) * Math.cos(h) - (z - this.pz[at]) * Math.sin(h), away: Math.sqrt(best) };
+  }
+
+  addSolid(x, z, r, soft = false) {
+    const solid = { x, z, r, soft };
+    this.solids.push(solid);
+    const key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`;
+    if (!this.cells.has(key)) this.cells.set(key, []);
+    this.cells.get(key).push(solid);
+  }
+
+  /** Calls `visit` for every solid closer than about 16 m. */
+  around(x, z, visit) {
+    const [cx, cz] = [Math.floor(x / 16), Math.floor(z / 16)];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const solid of this.cells.get(`${cx + a},${cz + b}`) ?? []) visit(solid);
+  }
+
+  free(x, z, room) {
+    let ok = true;
+    this.around(x, z, (s) => { if (Math.hypot(s.x - x, s.z - z) < s.r + room) ok = false; });
+    return ok;
+  }
+
+  #build() {
+    this.houses = [];
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + 0.5) / 12) * Math.PI * 2;
+      const r = 43 + (i % 3) * 3;
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+      const h = a + Math.PI; // the front looks at the tree
+      this.houses.push({ x, z, h, kind: (i * 3 + Math.floor(i / 4)) % 4 });
+      for (const side of [-2.6, 0, 2.6]) for (const deep of [2.6, 7.4]) this.addSolid(x - Math.sin(h) * deep + Math.cos(h) * side, z - Math.cos(h) * deep - Math.sin(h) * side, 2.9);
+    }
+    this.addSolid(0, 0, 2.2);
+  }
+
+  #plant() {
+    const rng = createRng(this.seed);
+    this.trees = [];
+    for (let tries = 0; tries < 14000 && this.trees.length < 1700; tries++) {
+      const a = rng() * Math.PI * 2;
+      const r = VILLAGE + 6 + Math.sqrt(rng()) * (RIM + 30 - VILLAGE);
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+      const wood = fbm2(x * 0.016 + 3, z * 0.016 + 8, 3);
+      const near = this.nearest(x, z).away;
+      const [sx, sz] = this.slopeAt(x, z);
+      if (near < TRAIL_HALF + 5 || Math.hypot(sx, sz) > 1 || wood < (near < 30 ? 0.36 : 0.47) || !this.free(x, z, 3.4)) continue;
+      const pine = rng() < 0.2;
+      const scale = 0.6 + rng() * 0.75;
+      this.trees.push({ x, z, y: this.heightAt(x, z), scale, turn: rng() * Math.PI * 2, pine, tone: 0.86 + rng() * 0.2 });
+      this.addSolid(x, z, 0.35 + 0.35 * scale);
+    }
+  }
+}

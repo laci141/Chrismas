@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.claude/
+PROMPT.md
+__pycache__/
+.env
+.wrangler/
