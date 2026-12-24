@@ -125,7 +125,7 @@ export class Fleet {
     this.sleighs.geometry.attributes.aTint.setXYZ(i, plain ? -1 : c.r, c.g, c.b);
     this.drivers.geometry.attributes.aTint.setXYZ(i, c.r, c.g, c.b);
     // Only the player's first reindeer has a shining nose.
-    for (const k of [0, 1]) this.deer.geometry.attributes.aTint.setXYZ(i * 2 + k, i === 0 && k === 0 && plain ? 1 : 0, 0, 0);
+    for (const k of [0, 1]) this.deer.geometry.attributes.aTint.setXYZ(i * 2 + k, i === 0 && k === 0 && this.count > 1 ? 1 : 0, 0, 0);
     for (const m of [this.sleighs, this.drivers, this.deer]) m.geometry.attributes.aTint.needsUpdate = true;
   }
 

@@ -8,25 +8,29 @@ import { load, save } from './core/storage.js';
 import { loadAssets } from './render/assets.js';
 import { World } from './render/world.js';
 import { CARRY, daySeed, EVENING, Hunt, STARS } from './sim/hunt.js';
+import { NetRace } from './sim/netrace.js';
 import { headStart, Race } from './sim/race.js';
 import { REST } from './sim/sleigh.js';
 import { Valley } from './sim/valley.js';
 import { clock, Hud, nth } from './ui/hud.js';
+import { Lobby, SEAT_COLORS } from './ui/lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
 const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
-const settings = { level: 'keen', quality: 'auto', muted: false, ...load('settings', {}) };
+const settings = { level: 'keen', quality: 'auto', muted: false, name: '', ...load('settings', {}) };
 const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
 
 let screen = 'loading'; // loading, menu, play, pause, done
-let mode = 'eve'; // eve, hunt, race, ghost
+let mode = 'eve'; // eve, eve-race, hunt, race, ghost, net
 let game;
 let home = 12; // stars that stand in the sky
 let aurora = true;
 let world;
 let hud;
 let input;
+let lobby;
+let seats = []; // ids of the people in the online race, by seat
 let auto = false; // test player
 const sound = new Sound(settings.muted);
 
@@ -34,7 +38,7 @@ const show = (next) => {
   screen = next;
   document.body.dataset.screen = next;
   input?.clear();
-  const focus = { menu: 'play-eve', pause: 'resume', done: 'next' }[next];
+  const focus = { menu: 'play-eve', pause: 'resume', done: 'next', room: 'room-create' }[next];
   if (focus && !input?.touch) $(focus)?.focus({ preventScroll: true });
 };
 
@@ -53,12 +57,31 @@ function start(next, tank = {}) {
     game = new Race(world.valley, { level: settings.level, solo: next === 'ghost', ghost: records.ghost, seed: 7 + Math.floor(Math.random() * 1000), ...tank });
     sound.play('race');
   }
+  enter();
+}
+
+/** The game that was just made begins. */
+function enter() {
   document.body.classList.remove('danger');
+  world.paint(game.racers);
   world.snap(game.player);
   world.stars.flights = [];
   if (!aurora) world.aurora = 0;
   loop.paused = false;
   show('play');
+}
+
+function startOnline(m) {
+  const seat = m.seats.indexOf(lobby.link.id);
+  if (seat < 0) return;
+  mode = 'net';
+  seats = m.seats;
+  sound.wake();
+  home = STARS;
+  aurora = true;
+  game = new NetRace(world.valley, { people: lobby.people(seats), seat, seed: m.seed, level: m.level, host: lobby.isHost, send: lobby.link.send });
+  sound.play('race');
+  enter();
 }
 
 /** Second half of Christmas Eve: the stars at home decide place and boost. */
@@ -69,9 +92,32 @@ function lineUp(stars) {
   aurora = stars === STARS;
 }
 
+function openRoom(code) {
+  toMenu();
+  show('room');
+  lobby.open(code);
+}
+
+function showTable() {
+  $('result-table').replaceChildren(...game.table.map((r) => {
+    const li = document.createElement('li');
+    li.style.setProperty('--seat', SEAT_COLORS[r.seat]);
+    li.classList.toggle('me', r.me);
+    const [name, state] = [document.createElement('span'), document.createElement('span')];
+    name.textContent = `${r.place}. ${r.name}`;
+    state.textContent = r.time !== null ? formatTime(r.time) : r.out ? 'out' : 'racing';
+    li.append(name, state);
+    return li;
+  }));
+  const ready = game.settled;
+  $('next').disabled = !lobby.isHost || !ready;
+  $('next').textContent = !ready ? 'Others are still racing' : lobby.isHost ? 'Race again' : 'The host starts the next race';
+}
+
 function toMenu() {
   mode = 'eve';
   game = new Hunt(world.valley);
+  world.paint();
   home = 12;
   aurora = true;
   loop.paused = false;
@@ -87,7 +133,15 @@ function finish(e) {
   const text = $('result-text');
   const next = $('next');
   const store = () => save('records', records);
-  if (game.kind === 'hunt' && mode === 'eve') {
+  next.disabled = false;
+  $('result-table').replaceChildren();
+  if (mode === 'net') {
+    title.textContent = e.reached ? (e.place === 1 ? 'You won the race' : `${nth(e.place)} place`) : `Out in ${nth(e.place)} place`;
+    text.textContent = '';
+    rows([]);
+    showTable();
+    next.onclick = () => lobby.start();
+  } else if (game.kind === 'hunt' && mode === 'eve') {
     const { slot, tank } = headStart(e.home);
     title.textContent = e.home === STARS ? 'Every star is home' : `${e.home} ${e.home === 1 ? 'star' : 'stars'} home`;
     text.textContent = 'The village has light again. Now the sleighs line up for the race: the last one at every gate is out.';
@@ -136,13 +190,15 @@ function handle(e) {
   } else if (e.type === 'count') hud.count(String(e.n));
   else if (e.type === 'go') hud.count('Go!');
   else if (e.type === 'out' && e.id !== 0) hud.say(`${e.name} is out, ${e.left} left`);
+  else if (e.type === 'left') hud.say(`${e.name} left, a computer driver takes over`);
+  else if (e.type === 'table') { if (screen === 'done') showTable(); }
   else if (e.type === 'reset') { world.snap(game.player); }
   else if (e.type === 'finish') finish(e);
 }
 
 const loop = new FixedLoop({
   step(dt) {
-    if (screen === 'menu' || !game) return;
+    if (screen === 'menu' || screen === 'room' || !game) return;
     for (const s of game.sleighs) s.before = { x: s.x, y: s.y, z: s.z, h: s.h };
     const wish = screen === 'play' && !game.done ? (auto ? game.auto() : input.read()) : { ...REST, brake: game.kind === 'hunt' ? 1 : 0 };
     if (game.done && game.player.speed < 0.5) wish.brake = 0;
@@ -155,7 +211,8 @@ const loop = new FixedLoop({
   },
   render(alpha, dt) {
     if (!game) return;
-    world.draw(game, screen === 'pause' ? 1 : alpha, screen === 'pause' ? 0 : dt, { screen, home, aurora });
+    const still = screen === 'pause' && mode !== 'net';
+    world.draw(game, still ? 1 : alpha, still ? 0 : dt, { screen: screen === 'room' ? 'menu' : screen, home, aurora });
     if (screen === 'play') hud.update(game, home, world.yaw);
     const p = game.player;
     sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play' });
@@ -193,7 +250,7 @@ function fillMenu() {
 const turn = (key, list) => { const names = Object.keys(list); settings[key] = names[(names.indexOf(settings[key]) + 1) % names.length]; save('settings', settings); fillMenu(); };
 const mute = () => { settings.muted = !settings.muted; save('settings', settings); sound.wake(); sound.setMuted(settings.muted); fillMenu(); };
 const pause = () => {
-  if (screen === 'play' && !game.done) { loop.paused = true; show('pause'); } else if (screen === 'pause') { loop.paused = false; show('play'); }
+  if (screen === 'play' && !game.done) { loop.paused = mode !== 'net'; $('restart').hidden = mode === 'net'; show('pause'); } else if (screen === 'pause') { loop.paused = false; show('play'); }
 };
 
 function act(name) {
@@ -223,15 +280,33 @@ async function boot() {
   $('set-sound').onclick = mute;
   $('resume').onclick = $('pause').onclick = pause;
   $('restart').onclick = () => (mode === 'eve-race' ? lineUp(home) : start(mode));
-  for (const id of ['quit', 'leave']) $(id).onclick = toMenu;
+  for (const id of ['quit', 'leave']) {
+    $(id).onclick = () => {
+      if (mode !== 'net') { toMenu(); return; }
+      // Leaving a race that still runs leaves the room, so that a computer driver can take over.
+      if (!game.done) { lobby.leave(); toMenu(); return; }
+      if (lobby.isHost && game.settled) lobby.link.send({ t: 'lobby' });
+      openRoom();
+    };
+  }
+  lobby = new Lobby({
+    levels: LEVELS, name: () => settings.name, saveName: (name) => { settings.name = name; save('settings', settings); },
+    onStart: startOnline,
+    onMessage: (m) => { if (mode === 'net') game.hear(m, seats); },
+    onRoom: (room) => { if (mode === 'net') { game.setPeople(lobby.isHost, (seat) => room.players.some((p) => p.id === seats[seat])); if (screen === 'done') showTable(); } },
+    onLost: () => { if (mode === 'net') { toMenu(); show('room'); } },
+  });
+  $('play-friends').onclick = () => openRoom();
+  $('room-leave').onclick = () => { lobby.leave(); show('menu'); };
   addEventListener('resize', () => world.resize());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
+  document.addEventListener('visibilitychange', () => { lobby.link?.send({ t: 'away', away: document.hidden }); if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
-  toMenu();
+  const invited = new URLSearchParams(location.search).get('room');
+  if (invited) openRoom(invited); else toMenu();
   loop.start();
 }
 
 // For the checks in tools/check.
-globalThis.STARFALL = { get game() { return game; }, get world() { return world; }, get screen() { return screen; }, start, lineUp, toMenu, loop, set auto(v) { auto = v; }, set home(v) { home = v; } };
+globalThis.STARFALL = { get game() { return game; }, get world() { return world; }, get screen() { return screen; }, get lobby() { return lobby; }, start, lineUp, toMenu, loop, set auto(v) { auto = v; }, set home(v) { home = v; } };
 
 boot();

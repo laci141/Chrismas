@@ -69,7 +69,7 @@ export class Hud {
     for (const r of [...(game.racers ?? [])].reverse()) {
       if (r.out || r.id === 0) continue;
       const [a, b] = this.at(r.sleigh.x, r.sleigh.z);
-      x.fillStyle = COLORS[r.id];
+      x.fillStyle = COLORS[r.seat ?? r.id];
       x.beginPath();
       x.arc(a, b, 6, 0, 7);
       x.fill();

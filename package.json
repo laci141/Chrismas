@@ -6,7 +6,14 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "test": "node --test \"tests/*.test.mjs\""
+    "online": "wrangler dev",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "deploy": "wrangler deploy"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
 }

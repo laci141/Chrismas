@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Starfall Sleigh</title>
-<meta name="claude:search" content="A playable 3D Christmas game. The player drives a reindeer sleigh through a snowy valley at night, brings fallen stars to a village tree so that houses and the Milky Way light up again, and then races seven other sleighs in a knockout race. Also a daily star hunt and a ghost lap. Half-timbered houses, snowy pines, frosted-glass panels; keyboard and touch. Also known as a sleigh racing or Santa driving game.">
+<meta name="claude:search" content="A playable 3D Christmas game. The player drives a reindeer sleigh through a snowy valley at night, brings fallen stars to a village tree so that houses and the Milky Way light up again, and then races seven other sleighs in a knockout race. Also a daily star hunt, a ghost lap and online races with friends in a room with a code. Half-timbered houses, snowy pines, frosted-glass panels; keyboard and touch. Also known as a sleigh racing or Santa driving game.">
 <meta name="description" content="Bring the fallen stars home with your reindeer sleigh, then race through the snowy valley. Free 3D Christmas game in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
@@ -36,6 +36,7 @@
     <button id="play-eve" class="main" data-start="eve"><b>Christmas Eve</b><span id="best-eve"></span></button>
     <button data-start="hunt"><b>Star hunt</b><span id="best-hunt"></span></button>
     <button data-start="race"><b>Knockout race</b><span id="best-race"></span></button>
+    <button id="play-friends"><b>Race with friends</b><span>Online, up to eight</span></button>
     <button data-start="ghost"><b>Ghost lap</b><span id="best-ghost"></span></button>
     <div class="options">
       <button id="set-level"></button>
@@ -47,6 +48,7 @@
 </main>
 
 <div id="hud">
+  <div id="names" aria-hidden="true"></div>
   <section id="stats" class="glass"><p><strong id="big"></strong> <span id="label"></span></p><p id="time"></p><p id="extra"></p></section>
   <section id="guide" class="glass"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z"/></svg><span id="where"></span></section>
   <section id="mapbox" class="glass"><canvas id="map" width="280" height="280" aria-label="Map of the valley"></canvas></section>
@@ -67,10 +69,31 @@
   <button id="quit">Menu</button>
 </section>
 
+<section id="room" class="glass panel" aria-label="Race with friends">
+  <h2>Race with friends</h2>
+  <div id="room-door">
+    <label>Your name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+    <button id="room-create" class="main">Open a room</button>
+    <form id="room-form"><label>Or enter a code <input id="room-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="room-join">Join</button></form>
+  </div>
+  <div id="room-inside" hidden>
+    <p>Give this code to your friends:</p>
+    <p id="room-letters"></p>
+    <button id="room-copy">Copy invitation link</button>
+    <ol id="room-players" class="people"></ol>
+    <p id="room-hint"></p>
+    <button id="room-start" class="main">Start the race</button>
+    <button id="room-level"></button>
+  </div>
+  <p id="room-note" role="status"></p>
+  <button id="room-leave">Menu</button>
+</section>
+
 <section id="done" class="glass panel" aria-label="Result">
   <h2 id="result-title"></h2>
   <p id="result-text"></p>
   <dl id="result-rows"></dl>
+  <ol id="result-table" class="people"></ol>
   <button id="next" class="main"></button>
   <button id="leave">Menu</button>
 </section>

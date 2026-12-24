@@ -17,13 +17,14 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
 - Anything solid goes in with `valley.addSolid`. Trees, rocks and stars keep away from it by themselves.
 - `tools/build-models.py` makes `reindeer`, `sleigh` and `driver` from `raw/`. The joints of the legs stand twice: in the script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
 - `tools/make-scenery.py` cuts village, stalls, presents, mountains and trees; `src/render/buildings.js` folds the fronts into buildings, in pixels of the picture at 2576 wide.
+- Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh; the host also drives the empty places and decides who is out (`src/sim/netrace.js`). A new message type needs a line in both. The field on the grid comes from the seed.
 - The sky picture must fade to black at its edges (`tools/make-snow.py` does it).
 
 ## Tests
 
-- `npm test`, then `tools/check/play.cjs keys`, `touch` and `eve`, and look at pictures from `tools/check/view.cjs`.
+- `npm test`, then `tools/check/play.cjs keys`, `touch` and `eve`, `tools/check/online.cjs server` and `race`, and look at pictures from `tools/check/view.cjs`.
 - There is no graphics card in the cloud: frame times measured there say nothing.
 
 ## Next
 
-- Online race with friends (Cloudflare Durable Objects), to be discussed first.
+- First real online race between two homes; `LATE` in `src/sim/netrace.js` is the reserve for slow connections.

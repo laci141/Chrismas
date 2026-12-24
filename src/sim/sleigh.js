@@ -128,18 +128,18 @@ export class Sleigh {
   }
 }
 
-/** Pushes two sleighs apart. */
-export function collide(a, b) {
+/** Pushes two sleighs apart. In an online race the other one is moved by its own player: `alone` leaves it. */
+export function collide(a, b, alone = false) {
   const [dx, dz] = [b.x - a.x, b.z - a.z];
   const d = Math.hypot(dx, dz);
   const deep = RADIUS * 1.9 - d;
   if (deep <= 0 || d < 0.001 || Math.abs(a.y - b.y) > 2) return 0;
   const [nx, nz] = [dx / d, dz / d];
   a.x -= nx * deep / 2; a.z -= nz * deep / 2;
-  b.x += nx * deep / 2; b.z += nz * deep / 2;
+  if (!alone) { b.x += nx * deep / 2; b.z += nz * deep / 2; }
   const into = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
   if (into <= 0) return 0;
   a.vx -= nx * into * 0.6; a.vz -= nz * into * 0.6;
-  b.vx += nx * into * 0.6; b.vz += nz * into * 0.6;
+  if (!alone) { b.vx += nx * into * 0.6; b.vz += nz * into * 0.6; }
   return into;
 }

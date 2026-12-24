@@ -1,7 +1,7 @@
 # Starfall Sleigh
 
 A 3D Christmas game for the browser, on PC and phone. The stars have fallen into a snowy valley: bring them home with your reindeer sleigh, then race the other sleighs.
-Plain ES modules and three.js 0.180, no build step. Sound and music are made in code.
+Plain ES modules and three.js 0.180, no build step. Online rooms run on a small Cloudflare Worker. Sound and music are made in code.
 
 ## Modes
 
@@ -10,6 +10,7 @@ Plain ES modules and three.js 0.180, no build step. Sound and music are made in 
 | **Christmas Eve** | Three minutes to bring stars to the village tree. Every star lights a house and a piece of the Milky Way, and gives a better place on the grid and more boost in the race that follows. |
 | **Star hunt** | All twelve stars against the clock, with medals. The stars lie somewhere else every day. |
 | **Knockout race** | Eight sleighs, two laps. The last one at every gate is out, three reach the finish. |
+| **Race with friends** | The knockout race online: open a room, send the code, up to eight people. Computer drivers take the free places. |
 | **Ghost lap** | One lap against your own best drive. |
 
 A sleigh carries four stars. Every star on board makes it heavier and looser, and a hard crash throws one off.
@@ -34,19 +35,29 @@ npm start
 
 Open <http://localhost:5173>. Opening `index.html` from disk does not work, because browsers block ES modules on `file://`.
 
+## Online rooms
+
+```bash
+npm install
+npm run online
+```
+
+starts the game with its rooms on this computer. On Cloudflare, connect the repository under Workers & Pages; no build command is needed, and the deploy command is `npx wrangler deploy`. Rooms need no database set-up. Players send small messages about their own sleigh; names and codes are gone once everybody has left.
+
 ## Test
 
 ```bash
 npm test
 ```
 
-runs the rules and an automatic player in Node. `tools/check/play.cjs keys|touch|eve` plays in a real browser, `tools/check/view.cjs` takes pictures (both need Playwright).
+runs the rules and an automatic player in Node. `tools/check/play.cjs keys|touch|eve` plays in a real browser, `tools/check/view.cjs` takes pictures, `tools/check/online.cjs server|race` tests the rooms (all need Playwright).
 
 ## Folders
 
 | Folder | Content |
 | --- | --- |
 | `src/sim` | Rules without a browser: valley, sleigh, star hunt, race, automatic player |
+| `src/net`, `worker` | Connection to a room, and the server of the rooms |
 | `src/render` | Everything drawn: sky, snow, trees, village, sleighs, effects |
 | `src/ui`, `src/audio`, `src/core` | Panels, sound, input and helpers |
 | `assets` | Pictures and models, made by `make-snow.py`, `make-scenery.py` and `build-models.py` in `tools` |

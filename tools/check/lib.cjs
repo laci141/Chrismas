@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const root = join(__dirname, '../..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.json': 'application/json' };
 
-exports.open = async ({ size = '1280x720', touch = false, settings = {}, out = 'preview', scale = 1 } = {}) => {
+exports.open = async ({ size = '1280x720', touch = false, settings = {}, out = 'preview', scale = 1, url } = {}) => {
   const [width, height] = size.split('x').map(Number);
   mkdirSync(out, { recursive: true });
   const server = createServer((q, r) => {
@@ -27,8 +27,8 @@ exports.open = async ({ size = '1280x720', touch = false, settings = {}, out = '
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) faults.add(m.text().slice(0, 600)); });
   page.on('pageerror', (e) => faults.add(`page error: ${e.message}`));
   await page.addInitScript((s) => { if (!localStorage.getItem('starfall-sleigh:settings')) localStorage.setItem('starfall-sleigh:settings', s); }, JSON.stringify({ quality: 'low', muted: true, ...settings }));
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await page.waitForFunction(() => document.body.dataset.screen === 'menu', null, { timeout: 45000 });
+  await page.goto(url ?? `http://127.0.0.1:${server.address().port}/`);
+  await page.waitForFunction(() => ['menu', 'room'].includes(document.body.dataset.screen), null, { timeout: 45000 });
   return {
     page, faults,
     shot: (name) => page.screenshot({ path: join(out, `${name}-${size}.png`) }),

@@ -13,7 +13,7 @@ export const FIELD = 8;
 export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
 const RATE = 0.125; // seconds between two ghost samples
 export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.88, 0.97], fierce: [0.95, 1.03] };
-const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
+export const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
 
 export class Race {
   constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, slot = FIELD - 1, seed = 7 } = {}) {
@@ -73,27 +73,27 @@ export class Race {
     for (const r of this.racers) {
       if (r.out) continue;
       let wish = REST;
-      if (this.time >= 0) wish = r.id || r.time !== null ? this.#rival(r, me) : input;
+      if (this.time >= 0) wish = r.id || r.time !== null ? this._rival(r, me) : input;
       r.sleigh.step(dt, wish);
-      this.#follow(r, dt);
+      this._follow(r, dt);
     }
     const live = this.racers.filter((r) => !r.out);
     for (let i = 0; i < live.length; i++) for (let k = i + 1; k < live.length; k++) {
       const force = collide(live[i].sleigh, live[k].sleigh);
       if (force > 3 && live[i].id === 0) this.events.push({ type: 'nudge', force });
     }
-    this.#shards(dt, live);
+    this._shards(dt, live);
     if (this.done) return;
-    if (this.kind === 'race') this.#gates();
-    else this.#record();
+    if (this.kind === 'race') this._gates();
+    else this._record();
     for (const r of live) {
       if (r.time !== null || r.dist < this.goal) continue;
       r.time = this.time;
-      if (r.id === 0) this.#end(this.order.findIndex((o) => o.id === 0) + 1);
+      if (r.id === 0) this._end(this.order.findIndex((o) => o.id === 0) + 1);
     }
   }
 
-  #rival(r, me) {
+  _rival(r, me) {
     const lane = clamp(r.base + Math.sin(r.dist * 0.013 + r.phase) * 2.4, -5.5, 5.5);
     r.lane += (lane - r.lane) * 0.01;
     // A little help for those behind the player, a little less haste for those far in front.
@@ -103,7 +103,7 @@ export class Race {
     return followTrail(r.sleigh, mod(r.dist, this.valley.length), r.lane, r.temper);
   }
 
-  #follow(r, dt) {
+  _follow(r, dt) {
     const { length } = this.valley;
     const s = mod(r.dist, length);
     const at = this.valley.nearest(r.sleigh.x, r.sleigh.z, s);
@@ -125,7 +125,7 @@ export class Race {
     if (r.id === 0) this.events.push({ type: 'reset' });
   }
 
-  #shards(dt, live) {
+  _shards(dt, live) {
     for (const c of this.shards) {
       c.wait = Math.max(0, c.wait - dt);
       if (c.wait) continue;
@@ -137,7 +137,7 @@ export class Race {
     }
   }
 
-  #gates() {
+  _gates() {
     if (this.cut >= this.laps * GATES) return;
     const live = this.racers.filter((r) => !r.out);
     const late = live.filter((r) => r.dist < this.nextGate);
@@ -147,10 +147,10 @@ export class Race {
     last.out = true;
     last.place = live.length;
     this.events.push({ type: 'out', id: last.id, name: last.name, left: live.length - 1 });
-    if (last.id === 0) this.#end(live.length);
+    if (last.id === 0) this._end(live.length);
   }
 
-  #record() {
+  _record() {
     if (this.time < 0) return;
     while (this.trace.length * RATE <= this.time) {
       const p = this.player;
@@ -169,7 +169,7 @@ export class Race {
     return [0, 1, 2].map((k) => g[i][k] + (g[i + 1][k] - g[i][k]) * t).concat(g[i][3] + turn * t);
   }
 
-  #end(place) {
+  _end(place) {
     this.done = true;
     const me = this.racers[0];
     const better = this.kind === 'ghost' && (!this.ghost || this.time < this.ghost.time);

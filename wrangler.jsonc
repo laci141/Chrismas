@@ -1,9 +1,13 @@
 {
-  // Cloudflare Workers, static files only. .assetsignore keeps docs, tests and tools out.
+  // Cloudflare Worker: the static files of the game, and rooms for online races under /api/.
+  // .assetsignore keeps docs, tests, tools and the server code out of the public files.
   "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
   "name": "starfall-sleigh",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "." },
-  "previews": {}
+  "observability": { "enabled": true },
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }

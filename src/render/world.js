@@ -46,7 +46,7 @@ export class World {
     placeRocks(this.scene, valley.rocks, pictures.cliff);
     this.trailLights = markTrail(this.scene, valley, sprite);
     this.fleet = new Fleet(this.scene, 8, assets);
-    COLORS.forEach((c, i) => this.fleet.tint(i, c, i === 0));
+    this.paint();
     this.ghost = new Fleet(this.scene, 1, assets, true);
     this.ghost.tint(0, '#9fc4ff');
     this.ghost.show(0);
@@ -64,6 +64,11 @@ export class World {
     this.yaw = 0;
     this.pipeline = new Pipeline(this.renderer, this.scene, this.camera, { samples: 4 });
     this.setQuality('high');
+  }
+
+  /** Online everybody has the colour of their seat; alone the player drives the red sleigh. */
+  paint(racers) {
+    COLORS.forEach((_, i) => { const seat = racers?.[i]?.seat ?? i; this.fleet.tint(i, COLORS[seat], seat === 0); });
   }
 
   setQuality(id) {
@@ -114,6 +119,7 @@ export class World {
       this.#throwSnow(s, pose, dt, i === 0);
     }
     this.fleet.commit();
+    this.#nameOthers(game, screen);
     const g = game.ghostAt?.();
     this.ghost.show(g && game.time > 0 ? 1 : 0);
     if (g) {
@@ -144,6 +150,26 @@ export class World {
       this.pipeline.grade.uniforms.uBlur.value = this.blur;
       this.pipeline.render(dt);
     }
+  }
+
+  /** Names over the sleighs of other people in an online race. */
+  #nameOthers(game, screen) {
+    this.tags ??= Array.from({ length: 8 }, () => document.getElementById('names').appendChild(document.createElement('span')));
+    this.tags.forEach((tag, i) => {
+      const r = game.online && screen === 'play' ? game.racers[i] : null;
+      let seen = Boolean(r && r.id && r.human && !r.out);
+      if (seen) {
+        const at = new THREE.Vector3(r.sleigh.x, r.sleigh.y + 2.7, r.sleigh.z);
+        const far = at.distanceTo(this.camera.position);
+        at.project(this.camera);
+        seen = at.z < 1 && far < 90 && Math.abs(at.x) < 1.05;
+        if (seen) {
+          if (tag.textContent !== r.name) tag.textContent = r.name;
+          tag.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${Math.max(0.65, 1 - far / 160)})`;
+        }
+      }
+      if (tag.hidden === seen) tag.hidden = !seen;
+    });
   }
 
   #throwSnow(s, pose, dt, mine) {
