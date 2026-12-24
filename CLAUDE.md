@@ -1,35 +1,30 @@
 # Starfall Sleigh: project memory
 
-Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler.
+Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. State, open work, lessons and solved faults: `docs/HANDOFF.md`, read it before starting.
 
 ## How to work here
 
-- Chat in short Hungarian. Code, comments, UI text, commits and `CHANGELOG.md` in English.
+- Chat in short Hungarian. Code, comments, UI text, commits and `CHANGELOG.md` in English; `docs/` in Hungarian.
+- Changes to the look or the rules: first a sample picture and a talk, build after the user agrees.
 - Every commit adds a line to `CHANGELOG.md` under today's date (`## YYYY-MM-DD`) and ends with "🤖 Generated with Claude Code" only: no session link, no trailer, no model name.
+- A push to `main` puts https://starfall-sleigh.laszlokasa6.workers.dev live by itself in about half a minute to two minutes. Ask before each one.
 - The repository is public: no private data. `.claude/` and `PROMPT.md` stay out of commits.
-- Keep the glass panels on phone and desktop and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
-- A push to `main` deploys https://starfall-sleigh.laszlokasa6.workers.dev by itself.
+- Glass panels on phone and desktop, and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
+- No flashing light: use `rhythm()` (`src/render/rhythm.js`). Single flashes may only fade.
 
 ## Rules of the engine
 
 - Heading `h` points along `(sin h, cos h)` in `(x, z)`; left is `(cos h, -sin h)`. Positive steer means left.
-- `src/sim` knows nothing about the browser. `Hunt` and `Race` report what happened through `events`; `src/main.js` reads them.
+- `src/sim` knows nothing about the browser. `Hunt` and `Race` report through `events`; `src/main.js` reads them.
 - `Valley.heightAt` uses exactly the triangles of the drawn ground. Change both together.
-- Anything solid goes in with `valley.addSolid`. Trees, rocks and stars keep away from it by themselves.
-- `tools/build-models.py` makes `reindeer`, `sleigh` and `driver` from `raw/`. The joints of the legs stand twice: in the script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
-- `tools/make-scenery.py` cuts village, stalls, presents, mountains and trees; `src/render/buildings.js` folds the fronts into buildings, in pixels of the picture at 2576 wide.
-- Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh; the host also drives the empty places and decides who is out (`src/sim/netrace.js`). A new message type needs a line in both. The field on the grid comes from the seed.
-- The sky picture is a level strip of the Milky Way (`tools/make-snow.py`), laid four times round, mirrored.
-- `valley.paths`: side paths (loops from the trail and back) and shortcuts, made in `valley.js` from `LOOPS` and `CUTS`. `src/sim/network.js` finds the way, `src/sim/missions.js` holds the daily tasks.
+- Anything solid goes in with `valley.addSolid`; trees, rocks and the golden present keep away from it. Ways come first: trees and rocks also keep away from the trail and from `valley.paths`.
+- `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.
+- Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh, also its hits; the host drives the empty places and decides who is out (`netrace.js`). A new message type needs a line in both files. The field comes from the seed.
 - Map (`src/ui/map.js`): white trail, blue paths, green dashed shortcuts, pink way; only stars are yellow.
-- No flashing light: use `rhythm()` from `src/render/rhythm.js`. Single flashes may only fade.
-- Presents and snowballs: `src/sim/gifts.js`; online every hit is computed by the one who owns the sleigh.
+- Models: `tools/build-models.py` from `raw/`. The joints of the legs stand twice, in that script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
+- Scenery: `tools/make-scenery.py`; `src/render/buildings.js` counts in pixels of the picture at 2576 wide. Sky: a level strip of the Milky Way, four times round, mirrored (`tools/make-snow.py`).
 
 ## Tests
 
-- `npm test`, then `tools/check/play.cjs keys`, `touch` and `eve`, `tools/check/online.cjs server` and `race`, and look at pictures from `tools/check/view.cjs`.
+- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, and `online.cjs server`, `race`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
 - There is no graphics card in the cloud: frame times measured there say nothing.
-
-## Next
-
-- First real online race between two homes; `LATE` in `src/sim/netrace.js` is the reserve for slow connections.
