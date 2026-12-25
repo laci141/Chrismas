@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a rövidebb Knockout verseny volt: egy kör, öt kapu; és a bazaltsziklák a te képedből. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a rövidebb Knockout verseny volt: egy kör, öt kapu; a bazaltsziklák a te képedből, 30%-kal gyorsabb szánok (63 km/h), szélárnyék, kapu-dráma és ugrás-jutalom. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -34,6 +34,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 
 **Későbbi ötletek (nincs eldöntve):**
 
+- [ ] Karakteres ellenfelek (Frost több hógolyót dob, Ember jól rajtol), lavina, célfotó
 - [ ] Csillaggyűjtés közösen, online
 - [ ] Második völgy, másik pályával
 
@@ -44,6 +45,8 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Hógolyó ereje, ideje, távolsága, védettség utána | `SLOW`, `REACH`, `PEACE` a `src/sim/gifts.js` fájlban; a lassítás mértéke a `0.55` a `sleigh.js` fájlban |
 | Kék ajándék ideje, ajándéksorok száma, arany ajándék távolsága | `RUSH`, `ROWS`, `GOLD_AWAY` ugyanott |
 | Knockout: körök, kapuk, rajthely | `LAPS`, `GATES`, `GRID` a `src/sim/race.js` fájlban |
+| Szélárnyék ereje és távolsága | `WIND` a `src/sim/sleigh.js`, `DRAFT` a `src/sim/race.js` fájlban |
+| Ugrás-jutalom | `FLIGHT`, `JUMP` a `src/sim/sleigh.js` fájlban |
 | Gépi ellenfelek ereje | `LEVELS` a `src/sim/race.js` fájlban |
 | Szán csúcssebessége | `TOP` a `src/sim/sleigh.js` fájlban, minden más követi (`PACE`); utána a `VERSION` emelkedjen a `duel.js` fájlban |
 | Karácsony este ideje | `EVENING` a `src/sim/hunt.js` fájlban |

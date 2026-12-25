@@ -247,6 +247,41 @@ export class Guide {
   }
 }
 
+/** Streaks of air between a sleigh and the one it follows. */
+export class Airflow {
+  constructor(scene, count = 30) {
+    this.spots = Array.from({ length: count }, (_, i) => ({ a: i * 2.4, r: 1 + (i % 5) * 0.17, at: (i * 0.37) % 1, long: 1.3 + (i % 4) * 0.6 }));
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.035, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 1.7, 2.3), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), count);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 4;
+    scene.add(this.mesh);
+    this.object = new THREE.Object3D();
+  }
+
+  update(time, racer, me) {
+    const draft = racer?.sleigh.draft ?? 0;
+    this.mesh.visible = draft > 0.05;
+    if (!this.mesh.visible) return;
+    if (racer.lead) this.lead = racer.lead.sleigh;
+    if (!this.lead) return;
+    const { object, lead } = this;
+    this.mesh.material.opacity = draft * 0.42;
+    const [dx, dy, dz] = [me.x - lead.x, me.y - lead.y, me.z - lead.z];
+    object.rotation.y = Math.atan2(dx, dz);
+    const [sin, cos] = [Math.sin(object.rotation.y), Math.cos(object.rotation.y)];
+    this.spots.forEach((s, i) => {
+      const t = (s.at + time * 0.9) % 1; // from the sleigh in front to the one behind
+      const side = Math.cos(s.a) * s.r;
+      object.position.set(lead.x + dx * t + cos * side, lead.y + dy * t + 1.3 + Math.sin(s.a) * s.r * 0.75, lead.z + dz * t - sin * side);
+      object.scale.set(1, 1, s.long * Math.sin(t * Math.PI));
+      object.updateMatrix();
+      this.mesh.setMatrixAt(i, object.matrix);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 const CONFETTI = [[2.6, 1.6, 0.4], [2.3, 0.25, 0.3], [0.35, 1.7, 0.7], [0.45, 0.8, 2.4], [2.3, 2.2, 2.1]];
 
 /** Presents on the trail, and the snowballs that come out of them. */

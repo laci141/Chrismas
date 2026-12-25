@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, lerpAngle, wrapAngle } from '../core/math.js';
 import { PACE } from '../sim/sleigh.js';
-import { burst, Guide, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
+import { Airflow, burst, Guide, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
 import { buildGround } from './ground.js';
 import { Pipeline } from './pipeline.js';
 import { placeRocks } from './rocks.js';
@@ -61,6 +61,7 @@ export class World {
     this.stars = new Stars(this.scene, sprite);
     this.shards = new Shards(this.scene);
     this.guide = new Guide(this.scene, sprite);
+    this.airflow = new Airflow(this.scene);
     this.presents = new Presents(this.scene, pictures.gifts);
     this.shownHome = 0;
     this.aurora = 0;
@@ -179,6 +180,7 @@ export class World {
     this.stars.update(time, dt, game.stars, me, this.spray);
     this.shards.update(time, game.shards);
     this.presents.update(time, game, this.spray);
+    this.airflow.update(time, game.racers?.[0], me);
     this.guide.update(time, screen === 'play' || screen === 'pause' ? way : null, this.valley);
     this.spray.update(dt);
     this.snow.uniforms.uTime.value = time;

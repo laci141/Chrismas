@@ -60,6 +60,7 @@ export class NetRace extends Race {
       const force = mineA && mineB ? collide(a.sleigh, b.sleigh) : mineA ? collide(a.sleigh, b.sleigh, true) : mineB ? collide(b.sleigh, a.sleigh, true) : 0;
       if (force > 3 * PACE && a.id === 0) this.events.push({ type: 'nudge', force });
     }
+    this._winds(dt, live.filter((r) => this.#mine(r)));
     this._shards(dt, live.filter((r) => this.#mine(r)));
     this._presents(dt, live.filter((r) => this.#mine(r)));
     if (this.host) this.#judge(live);

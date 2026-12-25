@@ -52,6 +52,7 @@ export class Sound {
     this.nextNote = ctx.currentTime + 0.3;
     this.step = 0;
     this.bell = 0;
+    this.nextDrum = 0;
   }
 
   setMuted(muted) {
@@ -97,11 +98,14 @@ export class Sound {
     else if (e.type === 'go') this.chime(['G5', 'C6'], 0.02, 0.2);
     else if (e.type === 'out') { this.tone(hz('E4'), { length: 0.4, type: 'triangle', level: 0.16 }); this.tone(hz('C4'), { at: 0.17, length: 0.6, type: 'triangle', level: 0.16 }); }
     else if (e.type === 'finish') this.chime(['G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C6'], 0.13, 0.15);
+    else if (e.type === 'safe') this.chime(['C5', 'E5', 'G5', 'C6'], 0.07, 0.13);
+    else if (e.type === 'clean') this.chime(['D5', 'A5', 'D6'], 0.05, 0.1);
+    else if (e.type === 'wind') this.tone(420, { to: 760, length: 0.7, level: 0.035 });
     else if (e.type === 'push') this.tone(260, { to: 900, length: 0.35, level: 0.09, type: 'triangle' });
     else if (e.type === 'hit') { this.tone(110, { to: 45, length: 0.3, level: 0.3, type: 'triangle', wet: false }); }
   }
 
-  update(dt, { speed = 0, slip = 0, air = 0, playing = false }) {
+  update(dt, { speed = 0, slip = 0, air = 0, playing = false, drums = false }) {
     const { ctx } = this;
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -119,6 +123,13 @@ export class Sound {
         this.tone(f * 1.34, { at: 0.012, length: 0.12, level: 0.012 });
         this.tone(f * 0.83, { at: 0.03, length: 0.14, level: 0.012 });
       }
+    }
+    // A soft roll before a gate, for the last one only; it swells and stops with the danger.
+    this.roll = Math.max(0, Math.min(1, (this.roll ?? 0) + (drums ? dt / 3 : -dt * 4)));
+    while (this.roll > 0 && drums && this.nextDrum < now + 0.1) {
+      const at = Math.max(0, this.nextDrum - now);
+      this.tone(96 + Math.random() * 10, { at, to: 58, length: 0.13, level: 0.05 + this.roll * 0.13, type: 'triangle', wet: false });
+      this.nextDrum = Math.max(this.nextDrum, now) + 0.095;
     }
     const notes = SONGS[this.song];
     while (notes && this.nextNote < now + 0.25) {

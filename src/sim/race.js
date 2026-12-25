@@ -9,12 +9,14 @@ import { collide, PACE, REST, Sleigh } from './sleigh.js';
 export const LAPS = 1;
 export const GATES = 6; // per lap; the first one is the start
 export const FIELD = 8;
+/** Slipstream: metres behind another sleigh, metres to the side, seconds to fill and to fade. */
+const DRAFT = { near: 4, far: 20, side: 2.6, fill: 0.9, fade: 1.3 };
 const GRID = 4; // place at the start, counted from 0; from the back the short race would be harder than it says
 
 /** What the stars brought home on Christmas Eve are worth at the start of the race. */
 export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
 export const RATE = 0.125; // seconds between two ghost samples
-export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.88, 0.97], fierce: [0.95, 1.03] };
+export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.89, 0.96], fierce: [0.97, 1.05] };
 export const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
 
 export class Race {
@@ -90,6 +92,7 @@ export class Race {
       const force = collide(live[i].sleigh, live[k].sleigh);
       if (force > 3 * PACE && live[i].id === 0) this.events.push({ type: 'nudge', force });
     }
+    this._winds(dt, live);
     this._shards(dt, live);
     this._presents(dt, live);
     if (this.done) return;
@@ -132,6 +135,32 @@ export class Race {
     Object.assign(r.sleigh, { tank, power, vx: Math.sin(at.h) * 8 * PACE, vz: Math.cos(at.h) * 8 * PACE });
     r.lost = 0;
     if (r.id === 0) this.events.push({ type: 'reset' });
+  }
+
+  /** Whoever drives close behind another sleigh gets faster and keeps the swing for a moment, enough to pull out and pass. */
+  _winds(dt, live) {
+    if (this.time < 0) return;
+    for (const r of live) {
+      const q = r.sleigh;
+      const [sin, cos] = [Math.sin(q.h), Math.cos(q.h)];
+      const lead = q.speed > 9 * PACE ? this.racers.find((o) => {
+        if (o === r || o.out) return false;
+        const [dx, dz] = [o.sleigh.x - q.x, o.sleigh.z - q.z];
+        const ahead = dx * sin + dz * cos;
+        return ahead > DRAFT.near && ahead < DRAFT.far && Math.abs(dx * cos - dz * sin) < DRAFT.side && o.sleigh.speed > 9 * PACE;
+      }) : null;
+      r.lead = lead ?? null;
+      const before = q.draft;
+      q.draft = clamp(before + (lead ? dt / DRAFT.fill : -dt / DRAFT.fade), 0, 1);
+      if (r.id === 0 && before < 0.6 && q.draft >= 0.6) this.events.push({ type: 'wind', name: lead?.name });
+    }
+  }
+
+  /** The player is the last one and the gate is near: the sleigh to pass, or null. */
+  get chase() {
+    const { order } = this;
+    if (this.kind !== 'race' || order.length < 4 || this.time < 0 || this.racers[0].out || this.place !== order.length) return null;
+    return this.nextGate - this.racers[0].dist < 130 * PACE ? order.at(-2) : null;
   }
 
   _shards(dt, live) {

@@ -49,6 +49,9 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud>*{position:absolute}
+/* Last before a gate: rises and goes slowly, never flashes. */
+#edge{inset:0;opacity:0;transition:opacity 1.2s;box-shadow:inset 0 0 90px 14px rgba(214,28,44,.42)}
+.chase #edge{opacity:1}
 #stats{left:var(--pad);top:var(--pad);padding:12px 18px;min-width:172px;font-variant-numeric:tabular-nums}
 #stats strong{font:700 46px/1 "Grenze Gotisch",Georgia,serif}
 #stats #time{font-size:22px;font-weight:700}
@@ -61,7 +64,7 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 #guide{display:flex;gap:8px;align-items:center;justify-content:center;font-size:17px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 #arrow{width:26px;height:26px;fill:var(--candle);display:none}
 [data-kind=hunt] #arrow{display:block}
-.danger #guide{background:rgba(176,26,40,.72)}
+.danger #hud #guide.glass{background:rgba(176,26,40,.72)}
 .danger #big{color:#ff8d8d}
 #mapbox{pointer-events:auto;padding:6px;border-radius:50%}
 #map{display:block;border-radius:50%;width:var(--map);height:var(--map)}
@@ -72,11 +75,14 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 #boost{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #boost b{display:inline-block;min-width:3ch;text-align:end;font-size:24px}
 #boost .track{flex:1;margin:0;height:12px}
+#hud #boost.wind{border-color:#9fdcff;box-shadow:0 0 24px rgba(120,200,255,.6)}
 #boost[data-charge="1"]{border-color:#7fc4ff;box-shadow:0 0 26px rgba(90,170,255,.65)}
 #boost[data-charge="2"]{border-color:var(--candle);box-shadow:0 0 30px rgba(255,170,60,.85)}
 #toast{top:calc(var(--pad) + 92px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(560px,60vw);text-align:center;font-size:24px;font-weight:700;opacity:0;text-shadow:0 2px 12px #000,0 0 3px #000}
 #toast[data-tone=gold]{color:#ffd98d}
 #toast[data-tone=red]{color:#ff9a9a}
+#toast[data-tone=green]{color:#8df0ac}
+#toast small{display:block;font-size:.72em;font-weight:500;color:#e2e8fb}
 #toast.show{animation:toast 2.6s both}
 #count{inset:0;margin:auto;height:max-content;text-align:center;font:700 min(30vmin,190px)/1 "Grenze Gotisch",Georgia,serif;opacity:0;text-shadow:0 6px 40px rgba(0,0,0,.7)}
 #count.show{animation:count .95s both}

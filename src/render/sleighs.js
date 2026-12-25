@@ -173,7 +173,7 @@ export class Fleet {
     object.rotation.set(t.pitch, pose.h, -t.roll);
     object.updateMatrix();
     this.sleighs.setMatrixAt(i, object.matrix);
-    // Animals run faster mostly with longer strides: about 1.4 a second in the trot, 1.7 at 50 km/h.
+    // Animals run faster mostly with longer strides: about 1.4 a second in the trot, 1.9 at full speed.
     const gallop = Math.min(1, Math.max(0, (pose.speed / PACE - 9) / 6));
     t.stride = (t.stride + dt * Math.PI * 2 * (pose.speed < 0.3 ? 0 : 1.1 + Math.min(36, pose.speed) * 0.045)) % (Math.PI * 200);
     const gait = this.deer.geometry.attributes.aGait;

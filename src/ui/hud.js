@@ -27,6 +27,8 @@ export class Hud {
     if (this.frame % 3 === 0) this.map.drawSmall(game, home, way);
     if (this.last.kind !== game.kind) { this.last.kind = game.kind; document.body.dataset.kind = game.kind; }
     this.#text('speed', String(Math.round(Math.abs(p.speed) * 3.6)));
+    const wind = p.draft > 0.25 && !p.boosting;
+    if (this.last.wind !== wind) { this.last.wind = wind; $('boost').classList.toggle('wind', wind); }
     const tank = Math.round(p.tank * 100);
     if (this.last.tank !== tank) { this.last.tank = tank; $('tank').style.transform = `scaleX(${tank / 100})`; document.body.classList.toggle('empty', tank < 2); }
     const charge = p.charge > 1.6 ? 2 : p.charge > 0.7 ? 1 : 0;
@@ -56,6 +58,9 @@ export class Hud {
       this.#text('extra', last ? `Gate ${Math.min(game.cut, game.gates)} of ${game.gates}` : 'To the finish');
       this.#text('where', last ? `Last one out in ${left} m` : `Finish in ${left} m`);
       const danger = last && game.place === order.length && left < 260 * PACE;
+      const { chase } = game;
+      if (chase && !this.last.chase) this.say('You are last!', 'red', `Pass ${chase.name} before the gate`);
+      if (this.last.chase !== Boolean(chase)) { this.last.chase = Boolean(chase); document.body.classList.toggle('chase', this.last.chase); }
       if (this.last.danger !== danger) { this.last.danger = danger; document.body.classList.toggle('danger', danger); }
     } else {
       this.#text('big', formatTime(Math.max(0, game.time)).slice(0, -2));
@@ -66,9 +71,11 @@ export class Hud {
     }
   }
 
-  say(text, tone = '') {
+  /** @param more a smaller second line */
+  say(text, tone = '', more = '') {
     const box = $('toast');
     box.textContent = text;
+    if (more) box.append(Object.assign(document.createElement('small'), { textContent: more }));
     box.dataset.tone = tone;
     box.classList.remove('show');
     void box.offsetWidth;
