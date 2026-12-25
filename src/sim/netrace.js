@@ -3,7 +3,7 @@
 
 import { createRng, lerp, lerpAngle, wrapAngle } from '../core/math.js';
 import { FIELD, GATES, LEVELS, NAMES, Race } from './race.js';
-import { collide, REST } from './sleigh.js';
+import { PACE, collide, REST } from './sleigh.js';
 
 const LATE = 0.14; // seconds behind the last message
 const EVERY = 1 / 12; // seconds between two messages
@@ -58,7 +58,7 @@ export class NetRace extends Race {
       const [a, b] = [live[i], live[k]];
       const [mineA, mineB] = [this.#mine(a), this.#mine(b)];
       const force = mineA && mineB ? collide(a.sleigh, b.sleigh) : mineA ? collide(a.sleigh, b.sleigh, true) : mineB ? collide(b.sleigh, a.sleigh, true) : 0;
-      if (force > 3 && a.id === 0) this.events.push({ type: 'nudge', force });
+      if (force > 3 * PACE && a.id === 0) this.events.push({ type: 'nudge', force });
     }
     this._shards(dt, live.filter((r) => this.#mine(r)));
     this._presents(dt, live.filter((r) => this.#mine(r)));

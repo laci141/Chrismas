@@ -21,10 +21,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-he
 
 #loading{position:fixed;inset:0;margin:auto;width:min(420px,88vw);height:max-content;padding:28px}
 #loading h1{font-size:46px;margin-bottom:10px}
+#load-again{width:100%;margin-top:18px;border-radius:12px;font-weight:700;font-size:18px}
 .track{height:9px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:14px}
 .track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff8a3c,var(--candle));transform:scaleX(0);transform-origin:left}
 
-[data-screen=menu] #menu{position:fixed;inset:0;display:grid;grid-template:1fr auto auto/minmax(0,400px);align-content:end;gap:16px;padding:calc(var(--pad)*1.6);overflow:auto;background:linear-gradient(90deg,rgba(7,11,26,.62),transparent 62%)}
+[data-screen=menu] #menu{position:fixed;inset:0;display:grid;grid-template:1fr auto auto/minmax(0,400px);align-content:safe end;gap:16px;padding:calc(var(--pad)*1.6);overflow:auto;background:linear-gradient(90deg,rgba(7,11,26,.62),transparent 62%)}
 #menu,.panel{touch-action:pan-y;overscroll-behavior:contain}
 #menu header{align-self:end}
 #menu h1{font-size:clamp(46px,8.4vmin,84px);text-shadow:0 4px 30px rgba(0,0,0,.6)}
@@ -42,7 +43,7 @@ nav>.main b{font-size:23px}
 .options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .options button{font-size:14px;color:var(--soft);border-radius:10px;padding:0 4px}
 .options button:hover{background:rgba(255,255,255,.12);color:var(--ink)}
-.keys{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px;font-size:14px;color:var(--soft);width:max-content;max-width:calc(100vw - var(--pad)*3.2)}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px;font-size:14px;color:var(--soft);width:max-content;max-width:calc(100vw - var(--pad)*3.2 - min(330px,34vw) - 20px)}
 kbd{font:inherit;font-weight:700;color:var(--ink)}
 .touch .keys{display:none!important}
 
@@ -51,7 +52,9 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 #stats{left:var(--pad);top:var(--pad);padding:12px 18px;min-width:172px;font-variant-numeric:tabular-nums}
 #stats strong{font:700 46px/1 "Grenze Gotisch",Georgia,serif}
 #stats #time{font-size:22px;font-weight:700}
+#stats{max-width:calc(100vw - var(--pad)*2 - var(--side) - 8px)}
 #label,#extra{color:var(--soft)}
+#extra{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Top right: where to go, the map, the speed. */
 #side{right:var(--pad);top:var(--pad);width:var(--side);display:grid;justify-items:center;gap:7px}
 #guide,#boost{width:100%;padding:6px 12px;border-radius:14px}
@@ -174,9 +177,15 @@ dd{margin:0;font-weight:700}
   #toast{top:246px;max-width:88vw}
   #invite{inset:var(--pad) 0 auto;margin:0 auto}#invite-time{font-size:46px}
   .pad{gap:6px}.pad.right{display:grid;grid-template-columns:1fr 1fr}.pad.right button{width:66px;height:66px;font-size:15px}.pad.left button{width:62px;height:62px}
+  .keys{max-width:100%}
   #tonight{position:static;width:auto;padding:10px 14px}#tonight h2{font-size:22px;margin-bottom:4px}.tasks li{padding:3px 8px;font-size:14px}
   #menu h1{font-size:40px}#menu header p{font-size:16px;margin-top:4px}nav>button{padding-block:5px}
   [data-screen=menu] #menu{padding:16px;gap:10px;grid-template:1fr auto auto/minmax(0,1fr);background:linear-gradient(0deg,rgba(7,11,26,.75),transparent 85%)}
+}
+@media (max-width:365px) and (orientation:portrait){
+  :root{--pad:12px;--side:160px}
+  #stats strong{font-size:28px}#label{display:block;line-height:1.2}#stats{font-size:15px}
+  #pause{top:calc(var(--pad) + 126px)}#fps{left:var(--pad);top:calc(var(--pad) + 180px)}.touch #task-note{top:calc(var(--pad) + 214px)}
 }
 @media (max-height:520px) and (orientation:landscape){
   [data-screen=menu] #menu{grid-template:auto/minmax(0,.7fr) minmax(0,1fr);align-content:safe center;align-items:center;padding:10px 18px}

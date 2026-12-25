@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a telefonos javítás volt: kormány, `Gas` gomb, elfordítás, FPS-kijelző, fele sebesség, új helyek a térkép körül. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a teljes tesztterv lefuttatása és a talált hibák javítása volt (`docs/TESZTJELENTES.md`). **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -30,7 +30,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 - [ ] Túl nehéz-e megtalálni az arany ajándékot, és nem túl erős-e a hógolyó.
 - [ ] Igazi online verseny két külön otthonból. Eddig két böngészővel ment, ugyanazon a gépen.
 - [ ] Szellemfutam-link valódi csevegőappban: átmegy-e a teljes, kb. 1500 karakteres link.
-- [ ] iPhone, Safari és Firefox. Eddig csak Chromiumban és telefonméretű ablakban néztük.
+- [ ] Valódi iPhone és Android telefon. A Firefox és a WebKit (a Safari motorja) Linuxon 2026-12-25-én hibátlan volt.
 
 **Későbbi ötletek (nincs eldöntve):**
 
@@ -100,6 +100,8 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Telefonon elengedte a kormányt | Ha a hüvelykujj 14 képponttal lecsúszott a gombról, a kormány nullára ugrott | Az ujj a felemelésig kormányoz, és arányosan (`wheel`) |
 | Fektetett telefonon kilógott a menü | Középre igazítva a teteje a képernyő fölé ment, és görgetni sem lehetett | Kéthasábos menü, `safe center`, `pan-y` |
 | Telefonon akadozott, `Low` mellett is | Képkockánként 642 ezer háromszög és 11 élő üvegelmosás; 10 FPS alatt a lassulásfigyelő nem indult el | `Field`, csempézett talaj, könnyű modellek, elmosás nélküli panelek, `Pace` |
+| Örökre a betöltő képernyőn maradt | Ha a betűtípus, a three.js vagy egy kép nem jött meg, semmi nem szólt | Újrapróbálás, időkorlát a betűkre, érthető szöveg és `Try again` gomb (`loading` az `index.html` fájlban) |
+| Kis telefonon egymásra lógtak a panelek | A bal felső panel szélességét a szöveg szabta meg | Legnagyobb szélesség és külön szabály 365 képpont alatt |
 | 404 az élő címen | A repó még nem volt bekötve, és a Cloudflare `chrismas` nevet ajánlott | Project name: `starfall-sleigh`, üres build, `npx wrangler deploy` |
 
 ## 5. Tudnivalók a munkához
