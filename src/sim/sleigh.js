@@ -8,6 +8,9 @@ export const TOP = 17.5; // m/s
 /** The rules were tuned at 27 m/s. Everything that depends on speed is multiplied by this, so TOP is the only number to change. */
 export const PACE = TOP / 27;
 const BRAKE = 24 * PACE;
+export const WIND = 0.12; // more top speed in the full slipstream
+const FLIGHT = 0.34; // seconds in the air that count as a jump, not a hop
+const JUMP = 0.2; // part of the tank for a clean landing
 const TURN = PACE ** 0.3; // slower sleighs also turn a little slower
 const FALL = 20;
 export const RADIUS = 1.5;
@@ -22,7 +25,7 @@ export class Sleigh {
   }
 
   place(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, slow: 0, peace: 0 });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, slow: 0, peace: 0, draft: 0, clean: false });
     this.y = this.valley.heightAt(x, z);
     this.away = this.valley.offTrail(x, z);
     this.seen = 0;
@@ -35,6 +38,7 @@ export class Sleigh {
     const { valley } = this;
     this.hit = 0;
     this.landed = 0;
+    this.clean = false;
     this.released = 0;
     if ((this.seen -= dt) <= 0) { this.away = valley.offTrail(this.x, this.z); this.seen = 0.1; }
     const deep = saturate((this.away - TRAIL_HALF) / 5); // powder beside the trail
@@ -60,7 +64,7 @@ export class Sleigh {
     this.push = Math.max(0, this.push - dt);
 
     const fast = this.boosting || this.push > 0;
-    const top = (TOP * this.power - this.load * 0.9 * PACE) * (fast ? 1.36 : 1) * (1 - 0.13 * flat) * (this.slow ? 0.55 : 1);
+    const top = (TOP * this.power - this.load * 0.9 * PACE) * (fast ? 1.36 : 1 + WIND * this.draft) * (1 - 0.13 * flat) * (this.slow ? 0.55 : 1);
     if (ground) {
       const pull = (fast ? 25 : 14.5) * PACE * this.power;
       const gas = fast ? 1 : input.gas;
@@ -102,6 +106,9 @@ export class Sleigh {
       if (this.y <= g) {
         // Short hops over bumps are not a flight.
         this.landed = this.air > 0.25 ? Math.min(1, -this.vy / 12) : 0;
+        // Clean: the runners point where the sleigh flies.
+        this.clean = this.air > FLIGHT && this.speed > 9 * PACE && Math.abs(this.slip) < this.speed * 0.12;
+        if (this.clean) this.tank = Math.min(1, this.tank + JUMP);
         this.air = 0;
         this.y = g;
         this.vy = 0;

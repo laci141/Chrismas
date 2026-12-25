@@ -8,14 +8,14 @@ import { formatTime } from './core/math.js';
 import { load, save } from './core/storage.js';
 import { loadAssets } from './render/assets.js';
 import { World } from './render/world.js';
-import { unpackLap } from './sim/duel.js';
+import { unpackLap, VERSION } from './sim/duel.js';
 import { CARRY, daySeed, EVENING, Hunt, STARS } from './sim/hunt.js';
 import { Missions, PAINTS } from './sim/missions.js';
 import { NetRace } from './sim/netrace.js';
 import { headStart, Race } from './sim/race.js';
 import { Network } from './sim/network.js';
 import { steady } from './sim/pilot.js';
-import { PACE, REST, TOP } from './sim/sleigh.js';
+import { PACE, REST } from './sim/sleigh.js';
 import { Valley } from './sim/valley.js';
 import { Duel } from './ui/duel.js';
 import { Fps } from './ui/fps.js';
@@ -27,8 +27,8 @@ const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
 const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
 const settings = { level: 'keen', quality: 'auto', muted: false, fps: false, name: '', paint: 'Red', ...load('settings', {}) };
 const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
-// Times driven with quicker sleighs could never be beaten.
-if (records.top !== TOP) Object.assign(records, { top: TOP, ghost: null, hunt: {} });
+// Times driven under other rules cannot be compared.
+if (records.rules !== VERSION) Object.assign(records, { rules: VERSION, ghost: null, hunt: {} });
 
 let screen = 'loading'; // loading, menu, room, invite, play, pause, done
 let mode = 'eve'; // eve, eve-race, hunt, race, ghost, duel, net
@@ -47,6 +47,8 @@ let duel;
 let rival = null; // lap of a friend: name, time, trace
 let seats = []; // ids of the people in the online race, by seat
 let auto = false; // test player
+let chased = false; // was the last one shortly before this gate
+let windSaid = -1e9; // when the slipstream was explained
 const sound = new Sound(settings.muted);
 
 const show = (next) => {
@@ -79,7 +81,8 @@ function start(next, tank = {}) {
 function enter() {
   openMap(false);
   way = null;
-  document.body.classList.remove('danger');
+  document.body.classList.remove('danger', 'chase');
+  hud.last.chase = hud.last.danger = chased = false;
   world.paint(game.racers);
   world.snap(game.player);
   world.stars.flights = [];
@@ -296,7 +299,9 @@ function handle(e) {
     hud.say(`${e.stars.length === 1 ? 'One star' : `${e.stars.length} stars`} back in the sky`, 'gold');
   } else if (e.type === 'count') hud.count(String(e.n));
   else if (e.type === 'go') hud.count('Go!');
-  else if (e.type === 'out' && e.id !== 0) hud.say(`${e.name} is out, ${e.left} left`);
+  else if (e.type === 'out' && e.id !== 0) {
+    if (chased) { chased = false; sound.event({ type: 'safe' }); hud.say('Safe!', 'green', `${e.name} is out, ${e.left} left`); } else hud.say(`${e.name} is out, ${e.left} left`);
+  } else if (e.type === 'wind') { if (!game.chase && performance.now() - windSaid > 9000) { windSaid = performance.now(); hud.say('Slipstream!', '', 'Pull out and pass'); } sound.event(e); }
   else if (e.type === 'gift') {
     world.burst(e.gift);
     if (e.mine) hud.say(e.gift.kind === 'gold' ? 'The golden present!' : e.gift.kind === 'turbo' ? 'Full boost!' : e.gift.kind === 'rush' ? 'Three seconds of speed!' : e.thrown ? 'Snowball on its way!' : 'Nobody in reach: some boost instead', 'gold');
@@ -333,6 +338,8 @@ const loop = new FixedLoop({
     explain(wish, p);
     if (p.landed) { p.landedNow = 1; if (p.landed > 0.4) world.shake = Math.max(world.shake, 0.45); }
     if (p.landed > 0.25) track({ type: 'flight' });
+    if (p.clean) { sound.event({ type: 'clean' }); hud.say('Clean landing!', 'gold', '+20% boost'); }
+    if (game.chase) chased = true;
     if (p.released) {
       track({ type: 'drift', level: p.released }); sound.event({ type: 'push' }); hud.say(p.released === 2 ? 'Perfect drift!' : 'Drift push'); }
     if (p.hit > 5 * PACE) { world.shake = Math.min(1, p.hit / (14 * PACE)); sound.event({ type: 'hit' }); }
@@ -347,7 +354,7 @@ const loop = new FixedLoop({
     if (screen === 'play') hud.update(game, home, world.yaw, way);
     if (mapOpen && mode === 'net') hud.map.drawLarge(game, home, way);
     const p = game.player;
-    sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play' });
+    sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play', drums: Boolean(screen === 'play' && !game.done && game.chase) });
     if (screen === 'play' && !document.hidden) pace.frame(elapsed);
   },
 });
