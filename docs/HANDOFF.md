@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a teljes tesztterv lefuttatása és a talált hibák javítása volt (`docs/TESZTJELENTES.md`). **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a rövidebb Knockout verseny volt: egy kör, öt kapu; és a bazaltsziklák a te képedből. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -34,7 +34,6 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 
 **Későbbi ötletek (nincs eldöntve):**
 
-- [ ] Rövidebb Knockout verseny: fele sebességgel kb. 4:45, egy körrel nagyjából a fele lenne
 - [ ] Csillaggyűjtés közösen, online
 - [ ] Második völgy, másik pályával
 
@@ -44,6 +43,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | --- | --- |
 | Hógolyó ereje, ideje, távolsága, védettség utána | `SLOW`, `REACH`, `PEACE` a `src/sim/gifts.js` fájlban; a lassítás mértéke a `0.55` a `sleigh.js` fájlban |
 | Kék ajándék ideje, ajándéksorok száma, arany ajándék távolsága | `RUSH`, `ROWS`, `GOLD_AWAY` ugyanott |
+| Knockout: körök, kapuk, rajthely | `LAPS`, `GATES`, `GRID` a `src/sim/race.js` fájlban |
 | Gépi ellenfelek ereje | `LEVELS` a `src/sim/race.js` fájlban |
 | Szán csúcssebessége | `TOP` a `src/sim/sleigh.js` fájlban, minden más követi (`PACE`); utána a `VERSION` emelkedjen a `duel.js` fájlban |
 | Karácsony este ideje | `EVENING` a `src/sim/hunt.js` fájlban |
@@ -52,6 +52,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Szellemkör linkjének pontossága és leghosszabb köre | `STEPS`, `LONGEST` a `src/sim/duel.js` fájlban; ha változik a pálya vagy a formátum, `VERSION` is emelkedjen |
 | Kormány érzékenysége telefonon | `wheel` a `src/core/input.js`, a versenybeli segítség a `steady` a `src/sim/pilot.js` fájlban |
 | Mit ad fel a `Low`, ha még mindig lassú | `LOW` a `src/render/world.js` fájlban |
+| Mennyi szikla látszik | `smoothstep(.82, .66` a `src/render/ground.js`, a hósapka a tömbökön `smoothstep(.74, .92` a `rocks.js` fájlban |
 | Ösvények helye | `LOOPS` és `CUTS` a `src/sim/valley.js` fájlban |
 
 ## 2. Kész munkák (2026-12-24)
@@ -82,7 +83,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 - **Átszínezhető részt szürkén kérj.** A vezető kabátja ezért vehet fel nyolc színt.
 - **Villogás:** legfeljebb 3 villanás másodpercenként a szabály (WCAG 2.3.1), a 3–30 közötti a veszélyes. Nálunk semmi nem villog: 1,5 mp felfénylés, 6 mp fény, 1,5 mp halványulás, 2 mp pihenő.
 - **Természetes láb:** a láb a földön egyenletesen húz hátra, a levegőben behajlik, és lassabban ér előre. Az ingaszerű lengés gépiesnek látszik. A hát hajlása is sokat számít.
-- **Online:** mindenki a saját szánját számolja, ezért a kormány sosem késik. A szerver csak továbbít. 20 bejövő üzenet számít egy kérésnek, így az ingyenes keretbe számítás szerint napi kb. 65 teli, 8 fős futam fér bele.
+- **Online:** mindenki a saját szánját számolja, ezért a kormány sosem késik. A szerver csak továbbít. 20 bejövő üzenet számít egy kérésnek, így az ingyenes keretbe számítás szerint napi kb. 130 teli, 8 fős futam fér bele.
 - **Új szabálynál az online versenyre is gondolni kell**, és a barátoknak frissíteniük kell az oldalt, mert a régi és az új változat nem érti egymást.
 
 ## 4. Megoldott hibák
@@ -110,6 +111,6 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 - **Élő cím próbája:** `NODE_USE_ENV_PROXY=1 node tools/check/online.cjs race <mappa> https://starfall-sleigh.laszlokasa6.workers.dev/`. A címet a felhős környezetben engedélyezni kell; a Default környezetben már engedélyezve van.
 - **Helyi szerver szobákkal:** `npm install`, majd `npm run online`.
 - **Python-eszközök:** `numpy scipy pillow scikit-image fast-simplification opencv-python-headless` kell hozzájuk.
-- **`tools/make-snow.py`:** a `touge-night` és az `ashfall` repó mappáját is kéri, mert onnan jön a cédrus, a szikla, a favázas ház és a hordó.
+- **`tools/make-snow.py`:** a `touge-night` és az `ashfall` repó mappáját is kéri, mert onnan jön a cédrus, a favázas ház és a hordó.
 - **Képek joga:** a kód MIT, a képek nem (`ASSETS-LICENSE.md`). A hordó képe a privát Ashfall repóból való, itt már nyilvános.
 - **Képpromptok:** `docs/image-prompts.md`, mintának új képekhez.

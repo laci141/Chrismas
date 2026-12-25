@@ -1,4 +1,4 @@
-// Races on the trail. Knockout: eight sleighs, two laps, at every gate the last one is out and three
+// Races on the trail. Knockout: eight sleighs, one lap, at every gate the last one is out and three
 // reach the finish. Ghost run: one lap alone against your own best drive.
 
 import { clamp, createRng, mod } from '../core/math.js';
@@ -6,9 +6,10 @@ import { Gifts, Snowballs, strike, targetOf, unwrap } from './gifts.js';
 import { followTrail } from './pilot.js';
 import { collide, PACE, REST, Sleigh } from './sleigh.js';
 
-export const LAPS = 2;
-export const GATES = 3; // per lap
+export const LAPS = 1;
+export const GATES = 6; // per lap; the first one is the start
 export const FIELD = 8;
+const GRID = 4; // place at the start, counted from 0; from the back the short race would be harder than it says
 
 /** What the stars brought home on Christmas Eve are worth at the start of the race. */
 export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
@@ -17,7 +18,7 @@ export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.88, 0.97], fierce: [0.95
 export const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
 
 export class Race {
-  constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, slot = FIELD - 1, seed = 7 } = {}) {
+  constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, slot = GRID, seed = 7 } = {}) {
     this.kind = solo ? 'ghost' : 'race';
     this.valley = valley;
     this.laps = solo ? 1 : LAPS;
@@ -64,6 +65,9 @@ export class Race {
 
   get place() { return this.order.findIndex((r) => r.id === 0) + 1; }
 
+  /** Gates where somebody is dropped. */
+  get gates() { return this.laps * GATES - 1; }
+
   /** Distance from the start where the next racer is dropped, or the finish. */
   get nextGate() { return this.kind === 'race' && this.cut < this.laps * GATES ? (this.cut * this.valley.length) / GATES : this.goal; }
 
@@ -84,7 +88,7 @@ export class Race {
     const live = this.racers.filter((r) => !r.out);
     for (let i = 0; i < live.length; i++) for (let k = i + 1; k < live.length; k++) {
       const force = collide(live[i].sleigh, live[k].sleigh);
-      if (force > 3 && live[i].id === 0) this.events.push({ type: 'nudge', force });
+      if (force > 3 * PACE && live[i].id === 0) this.events.push({ type: 'nudge', force });
     }
     this._shards(dt, live);
     this._presents(dt, live);

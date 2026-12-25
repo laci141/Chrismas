@@ -43,12 +43,13 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   assert.equal(await page.textContent('#set-fps'), 'FPS: on');
   await page.reload();
   await page.waitForFunction(() => globalThis.STARFALL?.screen === 'menu', null, { timeout: 45000 });
-  await page.tap('[data-start=race]');
-  // Nothing pressed: the sleigh stays where it is, although the race has begun.
+  // Nothing pressed: the sleigh stays where it is, although the lap has begun. Alone, as in a race others may push it.
+  await page.tap('[data-start=ghost]');
   await page.waitForFunction(() => STARFALL.game.time > 2.6, null, { timeout: 60000 });
   assert.ok(await page.evaluate(() => Math.abs(STARFALL.game.player.speed)) < 0.1, 'the sleigh waits for the gas');
   assert.equal(await page.textContent('#toast'), 'Hold Gas to drive');
   await page.waitForFunction(() => /^\d+ fps/.test(document.getElementById('fps').textContent), null, { timeout: 9000 });
+  await page.evaluate(() => STARFALL.start('race'));
   assert.deepEqual(await clashes(page), [], 'standing');
 
   // The phone is turned in the middle of a race.

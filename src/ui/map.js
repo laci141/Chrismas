@@ -1,6 +1,7 @@
 // The map: a small one in the corner that shows the surroundings, and a large one of the whole valley.
 // Every kind of way has a colour and a pattern of its own; only stars are yellow.
 
+import { GATES } from '../sim/race.js';
 import { RIM } from '../sim/valley.js';
 
 const INK = { ground: '#090d1c', wood: '#101e28', trail: '#ffffff', side: '#0096ff', cut: '#28f046', guide: '#ff3cbe', red: '#e61928', star: '#ffdd28', ring: '#5c6c96' };
@@ -71,6 +72,33 @@ export class ValleyMap {
 
   drawLarge(game, home, way) { this.#draw(this.large, this.bases[1], game, home, way, 0, 0, true); }
 
+  /** The start and all gates of a race, with their numbers on the outer side of the trail. */
+  #gates(x, at, bold) {
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = `700 ${Math.round(20 * bold)}px "Alegreya Sans",sans-serif`;
+    for (let i = 0; i < GATES; i++) {
+      const p = this.valley.trail((i * this.valley.length) / GATES);
+      for (const [width, ink] of [[13, '#000'], [8, i ? INK.red : INK.trail]]) {
+        x.strokeStyle = ink;
+        x.lineWidth = width * bold;
+        x.beginPath();
+        for (const d of [-13, 13]) x.lineTo(...at(p.x + Math.cos(p.h) * d, p.z - Math.sin(p.h) * d));
+        x.stroke();
+      }
+      const out = 1 + 34 / Math.hypot(p.x, p.z);
+      const [a, b] = at(p.x * out, p.z * out);
+      const word = i ? String(i) : 'Start';
+      const half = x.measureText(word).width / 2 + 9 * bold;
+      x.fillStyle = i ? INK.red : INK.trail;
+      x.beginPath();
+      x.roundRect(a - half, b - 15 * bold, half * 2, 30 * bold, 15 * bold);
+      x.fill();
+      x.fillStyle = i ? '#fff' : '#111';
+      x.fillText(word, a, b + 1);
+    }
+  }
+
   #draw(canvas, { c, scale, bold }, game, home, way, cx, cz, full) {
     const x = canvas.getContext('2d');
     const { width: w } = canvas;
@@ -94,6 +122,7 @@ export class ValleyMap {
       });
     }
     if (game.kind === 'race') {
+      if (full) this.#gates(x, at, bold);
       x.strokeStyle = INK.red;
       x.lineWidth = 5 * bold;
       const g = this.valley.trail(game.nextGate);

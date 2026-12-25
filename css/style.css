@@ -110,6 +110,8 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 #bigbox .k-side::before{height:6px;background:#0096ff}
 #bigbox .k-cut::before{height:6px;background:repeating-linear-gradient(90deg,#28f046 0 9px,transparent 9px 14px)}
 #bigbox .k-guide::before{background:radial-gradient(circle,#ff3cbe 4px,transparent 4.5px) 0/13px 9px}
+#bigbox .k-gate{display:none}[data-kind=race] #bigbox .k-gate{display:flex}
+#bigbox .k-gate::before{width:12px;height:26px;margin-inline:13px;border-radius:3px;background:#e61928}
 #bigbox .k-star::before{height:30px;border-radius:0;background:#ffdd28;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);box-shadow:inset 0 0 0 4px #e61928}
 
 .panel{position:fixed;inset:0;margin:auto;width:min(420px,90vw);height:max-content;max-height:94vh;overflow:auto;padding:26px}

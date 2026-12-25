@@ -23,6 +23,20 @@ test('the knockout drops five sleighs and three reach the finish', () => {
   }
 });
 
+test('a race is one lap with five gates, and the player starts in the middle', () => {
+  const race = new Race(valley);
+  assert.equal(race.goal, valley.length);
+  assert.equal(race.gates, 5);
+  assert.equal(race.place, 5);
+  const gates = [];
+  for (let k = 1; k <= 5; k++) { race.cut = k; gates.push(race.nextGate); }
+  gates.forEach((g, i) => assert.ok(Math.abs(g - ((i + 1) * valley.length) / 6) < 0.01));
+  race.cut = 6;
+  assert.equal(race.nextGate, race.goal);
+  const back = new Race(valley, { slot: 7 });
+  assert.equal(back.place, 8, 'Christmas Eve without stars still starts from the back');
+});
+
 test('the ghost repeats the recorded lap', () => {
   const first = new Race(valley, { solo: true });
   run(first, 200);

@@ -51,10 +51,9 @@ export class Hud {
       this.#text('big', nth(Math.max(1, game.place)));
       this.#text('label', `of ${order.length}`);
       this.#text('time', formatTime(Math.max(0, game.time)).slice(0, -2));
-      const lap = Math.min(game.laps, Math.max(1, Math.floor(game.racers[0].dist / this.valley.length) + 1));
-      this.#text('extra', `Lap ${lap} of ${game.laps}`);
       const left = Math.max(0, Math.round(game.nextGate - game.racers[0].dist));
       const last = order.length > 3;
+      this.#text('extra', last ? `Gate ${Math.min(game.cut, game.gates)} of ${game.gates}` : 'To the finish');
       this.#text('where', last ? `Last one out in ${left} m` : `Finish in ${left} m`);
       const danger = last && game.place === order.length && left < 260 * PACE;
       if (this.last.danger !== danger) { this.last.danger = danger; document.body.classList.toggle('danger', danger); }

@@ -287,7 +287,10 @@ export class Valley {
       const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
       const size = 1 + rng() ** 2 * 2.6;
       if (this.nearest(x, z).away < TRAIL_HALF + 6 + size || this.pathAway(x, z) < PATH_HALF + 2.5 + size || !this.free(x, z, size + 3)) continue;
-      this.rocks.push({ x, z, y: this.heightAt(x, z), size, turn: rng() * Math.PI * 2 });
+      // On a slope a boulder lies as deep as its lower edge, otherwise it would hang in the air there.
+      let y = Infinity;
+      for (let k = 0; k < 8; k++) y = Math.min(y, this.heightAt(x + Math.sin(k * 0.785) * size * 0.75, z + Math.cos(k * 0.785) * size * 0.75));
+      this.rocks.push({ x, z, y, size, turn: rng() * Math.PI * 2 });
       this.addSolid(x, z, size * 0.92);
     }
     this.trees = [];

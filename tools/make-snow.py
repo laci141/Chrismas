@@ -3,7 +3,8 @@
 Usage: python3 tools/make-snow.py <folder of touge-night> <folder of ashfall> [assets]
 Needs: numpy scipy pillow
 
-Plants get snow where their normal map points up, roofs and rock where the light falls from above.
+Plants get snow where their normal map points up, roofs where the light falls from above.
+The rock has a script of its own, make-rock.py.
 """
 import sys
 from pathlib import Path
@@ -62,16 +63,6 @@ def plant(name):
     Image.open(SRC / f'{name}-normal.webp').save(OUT / f'{name}-normal.webp', quality=78, method=6)
 
 
-def rock(name, amount):
-    a = load(f'{name}.webp')
-    rgb, light = a[..., :3], a[..., :3].mean(-1)
-    pad = lambda v, s: gaussian_filter(v, s, mode='wrap')
-    top = pad(light, 2) - np.roll(pad(light, 2), -7, 0)
-    mask = step(.02, .16, top + (pad(light, 3) - pad(light, 30)) * .5 + amount)
-    grey = (rgb * .45 + light[..., None] * .55) * np.array([.92, .97, 1.06])
-    save(f'{name}.webp', cover(grey, mask, np.clip(light + .35, 0, 1)), 78)
-
-
 def timbered():
     """Snow on the roofs only. Corners are pixels of the texture, which starts at (30, 136) of the raw picture."""
     a = load('timbered.webp')
@@ -96,7 +87,6 @@ def timbered():
 
 for p in ('cedar', 'pine'):
     plant(p)
-rock('cliff', .03)
 timbered()
 # The sky: turned so that the Milky Way lies level, then the strip around it.
 sky = Image.open('raw/milkyway.jpg').convert('RGB').rotate(31, resample=Image.BICUBIC, expand=True)

@@ -105,3 +105,10 @@ test('cutting across the valley does not count as distance', () => {
   race.step(DT, { steer: 0, gas: 0 });
   assert.ok(race.racers[0].dist - before < 45);
 });
+
+test('no boulder hangs in the air', () => {
+  for (const r of valley.rocks) for (let k = 0; k < 8; k++) {
+    const edge = valley.heightAt(r.x + Math.sin(k * 0.785) * r.size * 0.75, r.z + Math.cos(k * 0.785) * r.size * 0.75);
+    assert.ok(r.y <= edge + 0.01);
+  }
+});
