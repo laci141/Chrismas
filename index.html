@@ -45,6 +45,10 @@
     <p>The stars have fallen into the valley. Bring them home, then race the other sleighs.</p>
   </header>
   <nav class="glass" aria-label="Game modes">
+    <div class="valleys">
+      <button data-valley="star"><b>Star Valley</b><small>Village, forest, wide bends</small></button>
+      <button data-valley="lake"><b>Frozen Lake</b><small>Slippery ice, basalt gorge</small></button>
+    </div>
     <button id="play-eve" class="main" data-start="eve"><b>Christmas Eve</b><span id="best-eve"></span></button>
     <button data-start="hunt"><b>Star hunt</b><span id="best-hunt"></span></button>
     <button data-start="race"><b>Knockout race</b><span id="best-race"></span></button>
@@ -115,6 +119,7 @@
     <ol id="room-players" class="people"></ol>
     <p id="room-hint"></p>
     <button id="room-start" class="main">Start the race</button>
+    <button id="room-valley"></button>
     <button id="room-level"></button>
   </div>
   <p id="room-note" role="status"></p>

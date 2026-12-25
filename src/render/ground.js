@@ -52,7 +52,26 @@ export function buildGround(scene, valley, cliff, lamps) {
   whole.computeVertexNormals();
   cliff.wrapS = cliff.wrapT = THREE.RepeatWrapping;
   const trail = trailMap(valley);
-  const dress = (shader) => {
+  const { lake } = valley;
+  // Clear ice with cracks, blown snow on it, and the northern lights in it. "Low" leaves out the finer cracks and ripples.
+  const ice = (low) => (lake ? `{ float shore = length(vW.xz - vec2(${lake.x.toFixed(1)}, ${lake.z.toFixed(1)})) + (vnoise(vW.xz * .09) - .5) * 14.;
+          ice = 1. - smoothstep(${(lake.r - 9).toFixed(1)}, ${(lake.r - 3).toFixed(1)}, shore);
+          if (ice > .01) {
+            float blown = smoothstep(.60, .74, vnoise(vW.xz * vec2(.05, .11)) * .7 + vnoise(vW.xz * .4) * .3);
+            vec2 w = vW.xz + vec2(vnoise(vW.xz * .13), vnoise(vW.xz * .13 + 40.)) * 9.;
+            float crack = (1. - smoothstep(.0, .035, abs(vnoise(w * .11) - .5))) * .75;
+            ${low ? '' : 'crack = max(crack, (1. - smoothstep(.0, .03, abs(vnoise(w * .31 + 17.) - .5))) * .32);'}
+            vec3 deep = mix(mix(vec3(.030, .105, .165), vec3(.07, .24, .32), vnoise(vW.xz * .035)), vec3(.62, .82, .92), crack);
+            ice *= 1. - blown * .85;
+            snow = mix(snow, deep, ice);
+          } }` : '');
+  const mirror = (low) => (lake ? `if (ice > .01) {
+          vec3 up_ = vec3(0., 1., 0.)${low ? '' : ' + vec3(vnoise(vW.xz * .7) - .5, 0., vnoise(vW.xz * .7 + 30.) - .5) * .05'};
+          vec3 ray = reflect(normalize(vW - cameraPosition), normalize(up_));
+          float band = pow(1. - abs(sin(ray.x * 3.1 + ray.z * 2.3 + vnoise(ray.xz * 4.) * 2.)), 3.);
+          totalEmissiveRadiance += (vec3(.10, .17, .34) + vec3(.02, .34, .20) * band) * (.06 + .94 * pow(1. - clamp(ray.y, 0., 1.), 4.)) * ice;
+        }` : '');
+  const dress = (low) => (shader) => {
     Object.assign(shader.uniforms, { uNoise: { value: noisePicture() }, uCliff: { value: cliff }, uTrail: { value: trail }, uLamps: { value: lamps } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW, vN;')
@@ -76,12 +95,15 @@ export function buildGround(scene, valley, cliff, lamps) {
           vec3 stone = texture2D(uCliff, vW.zy * .06).rgb * w.x + texture2D(uCliff, vW.xz * .06).rgb * w.y + texture2D(uCliff, vW.xy * .06).rgb * w.z;
           snow = mix(snow, stone * .9, rock);
         }
+        float ice = 0.;
+        ${ice(low)}
         diffuseColor.rgb = snow;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .16, ice);')
       .replace('#include <normal_fragment_maps>', `
         if (far < 90.) {
           vec2 q = vW.xz * vec2(.9, .55) + vnoise(vW.xz * .12) * 3.; float e = .25;
           float a = vnoise(q * 1.6), bx = vnoise((q + vec2(e, 0.)) * 1.6), bz = vnoise((q + vec2(0., e)) * 1.6);
-          vec3 tilt = vec3(a - bx, 0., a - bz) * (.75 - .5 * trail) * (1. - far / 90.) * (1. - rock);
+          vec3 tilt = vec3(a - bx, 0., a - bz) * (.75 - .5 * trail) * (1. - far / 90.) * (1. - rock) * (1. - ice * .93);
           normal = normalize(normal + (viewMatrix * vec4(tilt, 0.)).xyz);
         }`)
       .replace('#include <emissivemap_fragment>', `
@@ -90,7 +112,8 @@ export function buildGround(scene, valley, cliff, lamps) {
           for (int i = 0; i < 13; i++) { vec2 to = vW.xz - uLamps[i].xy; warm += uLamps[i].z * exp(-dot(to, to) / (i == 12 ? 260. : 60.)); }
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .56, .22) * warm;
         }
-        if (far < 60.) {
+        ${mirror(low)}
+        if (far < 60. && ice < .5) {
           vec2 grid = vW.xz * 26.; vec2 cell = floor(grid); float dot_ = 1. - smoothstep(.12, .34, length(fract(grid) - .5)); float pick = hash12(cell);
           float turn = sin(dot(cell, vec2(12.7, 4.3)) + dot(cameraPosition, vec3(1.7, .9, 1.3)) * .9);
           totalEmissiveRadiance += vec3(.75, .88, 1.) * step(.988, pick) * smoothstep(.86, 1., turn) * 1.7 * dot_ * smoothstep(3., 9., far) * (1. - far / 60.) * (1. - rock);
@@ -98,7 +121,10 @@ export function buildGround(scene, valley, cliff, lamps) {
   };
   // Snow hardly shines, so "Low" can do without the shine; that saves much, as snow fills half of the picture.
   const [full, simple] = [new THREE.MeshStandardMaterial({ roughness: 0.92 }), new THREE.MeshLambertMaterial()];
-  full.onBeforeCompile = simple.onBeforeCompile = dress;
+  full.onBeforeCompile = dress(false);
+  simple.onBeforeCompile = dress(true);
+  // The valleys have programs of their own, although the function looks the same.
+  full.customProgramCacheKey = simple.customProgramCacheKey = () => `ground ${valley.id}`;
   const meshes = tiles.map(({ index, sphere }) => {
     const g = new THREE.BufferGeometry();
     for (const name of ['position', 'normal']) g.setAttribute(name, whole.attributes[name]);

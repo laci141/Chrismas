@@ -2,12 +2,14 @@
 
 import * as THREE from 'three';
 import { clamp, damp, lerp, lerpAngle, wrapAngle } from '../core/math.js';
+import { textOf } from '../sim/rivals.js';
 import { PACE } from '../sim/sleigh.js';
 import { Airflow, burst, Guide, Presents, Shards, Snowfall, splat, Spray, Stars, Tracks, markTrail } from './effects.js';
 import { buildGround } from './ground.js';
 import { Pipeline } from './pipeline.js';
 import { placeRocks } from './rocks.js';
 import { Sky } from './sky.js';
+import { Snowslide } from './snowslide.js';
 import { Fleet } from './sleighs.js';
 import { plantTrees } from './trees.js';
 import { glowSprite, Village } from './village.js';
@@ -20,7 +22,7 @@ const COLORS = ['#b8202c', '#2f7d4f', '#3a63b5', '#c9ced8', '#c4762a', '#6b3fa0'
 export class World {
   constructor(canvas, valley, assets) {
     const { pictures } = assets;
-    this.valley = valley;
+    this.pictures = pictures;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
@@ -30,7 +32,7 @@ export class World {
     this.scene.fog = new THREE.FogExp2('#101a35', 0.0031);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 3200);
     this.clock = { value: 0 };
-    const sprite = glowSprite();
+    const sprite = (this.sprite = glowSprite());
     this.scene.add(new THREE.HemisphereLight('#7f9ae0', '#39476e', 1.15));
     this.sun = new THREE.DirectionalLight('#b9ccff', 1.75);
     this.sun.castShadow = true;
@@ -45,10 +47,8 @@ export class World {
     this.sky = new Sky(this.scene, pictures['sky-milkyway']);
     this.sky.addMountains(this.scene, pictures.mountains);
     this.village = new Village(this.scene, valley, pictures, this.clock, sprite);
-    this.ground = buildGround(this.scene, valley, pictures.cliff, this.village.lampData);
-    const { lights, poles } = markTrail(this.scene, valley, sprite);
-    this.trailLights = lights;
-    this.fields = [...plantTrees(this.scene, valley.trees, pictures, this.clock), ...placeRocks(this.scene, valley.rocks, pictures.cliff), poles];
+    this.lands = {};
+    this.useValley(valley);
     this.color = COLORS[0];
     this.fleet = new Fleet(this.scene, 8, assets);
     this.paint();
@@ -62,6 +62,7 @@ export class World {
     this.shards = new Shards(this.scene);
     this.guide = new Guide(this.scene, sprite);
     this.airflow = new Airflow(this.scene);
+    this.slide = new Snowslide(this.scene);
     this.presents = new Presents(this.scene, pictures.gifts);
     this.shownHome = 0;
     this.aurora = 0;
@@ -72,6 +73,29 @@ export class World {
     this.yaw = 0;
     this.pipeline = new Pipeline(this.renderer, this.scene, this.camera, { samples: 4 });
     this.setQuality('high');
+  }
+
+  /** Ground, trees, rocks and trail of a valley. Sky and village are the same everywhere; a valley seen once is kept. */
+  useValley(valley) {
+    const { pictures } = this;
+    const land = (this.lands[valley.id] ??= (() => {
+      const group = new THREE.Group();
+      const ground = buildGround(group, valley, pictures.cliff, this.village.lampData);
+      const { lights, poles } = markTrail(group, valley, this.sprite);
+      this.scene.add(group);
+      return { group, ground, lights, fields: [...plantTrees(group, valley.trees, pictures, this.clock), ...placeRocks(group, valley.rocks, pictures.cliff), poles] };
+    })());
+    for (const { group } of Object.values(this.lands)) group.visible = group === land.group;
+    this.valley = valley;
+    this.ground = land.ground;
+    this.trailLights = land.lights;
+    this.fields = land.fields;
+    this.seen = null;
+    if (!this.quality) return;
+    this.tracks.clear();
+    for (const part of [land.ground, ...land.fields]) part.setLow(this.quality === 'low');
+    this.trailLights.uniforms.uTall.value = this.renderer.domElement.height * 0.87;
+    this.renderer.compile(this.scene, this.camera);
   }
 
   /** Online everybody has the colour of their seat; alone the player drives the chosen colour. */
@@ -93,7 +117,7 @@ export class World {
     this.sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
-    for (const part of [this.ground, this.fleet, this.ghost, ...this.fields]) part.setLow(low);
+    for (const part of [...Object.values(this.lands).flatMap((l) => [l.ground, ...l.fields]), this.fleet, this.ghost, this.slide]) part.setLow(low);
     this.snow.setCount(low ? 1200 : 3200);
     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     this.#apply();
@@ -180,6 +204,9 @@ export class World {
     this.stars.update(time, dt, game.stars, me, this.spray);
     this.shards.update(time, game.shards);
     this.presents.update(time, game, this.spray);
+    this.slide.update(time, game.avalanche, this.valley);
+    const { avalanche } = game;
+    if (avalanche?.active && avalanche.time < 5 && Math.abs(avalanche.from - racers[0].dist) < 160) this.shake = Math.max(this.shake, 0.32);
     this.airflow.update(time, game.racers?.[0], me);
     this.guide.update(time, screen === 'play' || screen === 'pause' ? way : null, this.valley);
     this.spray.update(dt);
@@ -194,7 +221,7 @@ export class World {
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(62, 88, -54));
 
     const tall = this.renderer.domElement.height;
-    for (const u of [this.guide.uniforms, this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
+    for (const u of [this.slide.uniforms, this.guide.uniforms, this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
     if (this.quality === 'low') {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
@@ -221,25 +248,37 @@ export class World {
 
   splat(sleigh) { splat(this.spray, sleigh); }
 
-  /** Names over the sleighs of other people in an online race, and over the ghost of a friend. */
+  /** Names over the sleighs of other people online, over the ghost of a friend, and over the two nearest rivals. */
   #nameOthers(game, screen, ghost) {
-    this.tags ??= Array.from({ length: 8 }, () => document.getElementById('names').appendChild(document.createElement('span')));
-    this.tags.forEach((tag, i) => {
-      let r = game.online && screen === 'play' ? game.racers[i] : null;
+    this.tags ??= Array.from({ length: 8 }, () => { const e = document.getElementById('names').appendChild(document.createElement('span')); e.append(document.createElement('b'), document.createElement('small')); return e; });
+    const me = game.player;
+    const list = [];
+    if (screen === 'play') {
+      if (game.online) list.push(...game.racers.filter((r) => r.id && r.human && !r.out).map((r) => ({ ...r, reach: 90 })));
       // While the ghost is inside the player's own sleigh, its name would look like the player's.
-      if (i === 0 && ghost && game.ghost.name && screen === 'play' && game.time > 0 && Math.hypot(ghost[0] - game.player.x, ghost[2] - game.player.z) > 3) r = { id: 'ghost', human: true, name: game.ghost.name, sleigh: { x: ghost[0], y: ghost[1], z: ghost[2] } };
-      let seen = Boolean(r && r.id && r.human && !r.out);
-      if (seen) {
-        const at = new THREE.Vector3(r.sleigh.x, r.sleigh.y + 2.7, r.sleigh.z);
-        const far = at.distanceTo(this.camera.position);
-        at.project(this.camera);
-        seen = at.z < 1 && far < 90 && Math.abs(at.x) < 1.05;
-        if (seen) {
-          if (tag.textContent !== r.name) tag.textContent = r.name;
-          tag.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${Math.max(0.65, 1 - far / 160)})`;
-        }
-      }
-      if (tag.hidden === seen) tag.hidden = !seen;
+      else if (ghost && game.ghost.name) { if (game.time > 0 && Math.hypot(ghost[0] - me.x, ghost[2] - me.z) > 3) list.push({ name: game.ghost.name, reach: 90, sleigh: { x: ghost[0], y: ghost[1], z: ghost[2] } }); }
+      else if (game.kind === 'race') for (const r of game.racers) if (r.id && !r.out && r.dist > game.racers[0].dist + 3) list.push({ name: r.name, text: textOf(r.name), color: COLORS[r.id], reach: 52, sleigh: r.sleigh });
+    }
+    let shown = list.map((r) => {
+      const at = new THREE.Vector3(r.sleigh.x, r.sleigh.y + 2.7, r.sleigh.z);
+      const far = at.distanceTo(this.camera.position);
+      at.project(this.camera);
+      return { ...r, far, x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight, seen: at.z < 1 && far < r.reach && Math.abs(at.x) < 1.05 };
+    }).filter((r) => r.seen);
+    if (!game.online && game.kind === 'race') {
+      // Two at most, and none on top of the other.
+      shown.sort((a, b) => a.far - b.far);
+      shown = shown.filter((r, i) => i === 0 || (i === 1 && (Math.abs(r.x - shown[0].x) > 150 || Math.abs(r.y - shown[0].y) > 46)));
+    }
+    this.tags.forEach((tag, i) => {
+      const r = shown[i];
+      if (tag.hidden === Boolean(r)) tag.hidden = !r;
+      if (!r) return;
+      const [name, text] = tag.children;
+      if (name.textContent !== r.name) name.textContent = r.name;
+      if (text.textContent !== (r.text ?? '')) text.textContent = r.text ?? '';
+      if (tag.dataset.color !== (r.color ?? '')) { tag.dataset.color = r.color ?? ''; tag.style.borderColor = r.color ?? 'transparent'; }
+      tag.style.transform = `translate(${r.x}px, ${r.y}px) translate(-50%, -100%) scale(${Math.max(0.65, 1 - r.far / 160)})`;
     });
   }
 

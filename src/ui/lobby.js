@@ -7,7 +7,7 @@ const WHY = { missing: 'There is no room with this code.', full: 'This room is f
 export const SEAT_COLORS = ['#ff5562', '#4fc07d', '#6f9bff', '#e6eaf2', '#f0a050', '#b083e8', '#f0d36a', '#4fc9d2'];
 
 export class Lobby {
-  /** @param hooks touch (get), levels, name (get), saveName, onStart(message, lobby), onMessage, onRoom, onLost */
+  /** @param hooks touch (get), valley (get), valleys, levels, name (get), saveName, onStart(message, lobby), onMessage, onRoom, onLost */
   constructor(hooks) {
     this.hooks = hooks;
     this.room = null;
@@ -17,6 +17,7 @@ export class Lobby {
     $('room-form').onsubmit = (e) => { e.preventDefault(); this.join($('room-code').value); };
     $('room-start').onclick = () => this.start();
     $('room-level').onclick = () => { const names = Object.keys(hooks.levels); this.link?.send({ t: 'level', level: names[(names.indexOf(this.room.level) + 1) % names.length] }); };
+    $('room-valley').onclick = () => { const names = Object.keys(hooks.valleys); this.link?.send({ t: 'valley', valley: names[(names.indexOf(this.room.valley) + 1) % names.length] }); };
     $('room-copy').onclick = async () => {
       const url = `${location.origin}${location.pathname}?room=${this.link.code}`;
       if (hooks.touch() && navigator.share) {
@@ -77,7 +78,10 @@ export class Lobby {
   }
 
   #hear(m) {
-    if (m.t === 'room') { this.room = m; this.#busy(false); this.#paint(); this.hooks.onRoom(m); } else if (m.t === 'start') this.hooks.onStart(m);
+    if (m.t === 'room') {
+      // Whoever opens a room brings the valley they play in.
+      if (!this.room && m.host === this.link.id && m.players.length === 1 && m.valley !== this.hooks.valley()) this.link.send({ t: 'valley', valley: this.hooks.valley() });
+      this.room = m; this.#busy(false); this.#paint(); this.hooks.onRoom(m); } else if (m.t === 'start') this.hooks.onStart(m);
     else if (m.t === 'closed') {
       if (m.why === 'lost') $('room-code').value = this.link.code;
       this.link = this.room = null; this.#busy(false); this.#paint(); this.#say(WHY[m.why]); this.hooks.onLost(); } else this.hooks.onMessage(m);
@@ -102,7 +106,8 @@ export class Lobby {
     const free = 8 - room.players.length;
     $('room-hint').textContent = room.phase === 'race' ? 'A race is running. You are in the next one.' : this.isHost ? `${free ? `Computer drivers take the ${free} free ${free === 1 ? 'place' : 'places'}.` : 'All places are taken.'}` : 'The host starts the race.';
     $('room-start').hidden = !this.isHost || room.phase === 'race';
-    $('room-level').disabled = !this.isHost;
+    $('room-valley').disabled = $('room-level').disabled = !this.isHost || room.phase === 'race';
+    $('room-valley').textContent = `Valley: ${this.hooks.valleys[room.valley]}`;
     $('room-level').textContent = `Computer drivers: ${this.hooks.levels[room.level]}`;
   }
 }

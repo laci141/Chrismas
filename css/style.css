@@ -33,6 +33,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-he
 nav{padding:12px;display:grid;gap:6px}
 nav>button{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 16px;border-radius:12px;text-align:start;background:rgba(255,255,255,.06);transition:background .15s}
 nav>button:hover{background:rgba(255,255,255,.16)}
+nav>.valleys{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.valleys button{height:66px;padding:6px 12px;border-radius:12px;border:2px solid rgba(214,226,255,.2);background:center/cover;display:flex;flex-direction:column;justify-content:flex-end;text-align:start;text-shadow:0 1px 6px #000,0 0 3px #000;line-height:1.15}
+.valleys button[aria-pressed=true]{border-color:var(--candle)}
+.valleys small{font-size:13px;color:#e2e8fb}
+[data-valley=star]{background-image:linear-gradient(transparent,rgba(7,11,26,.5)),url(../assets/valley-star.webp)!important}
+[data-valley=lake]{background-image:linear-gradient(transparent,rgba(7,11,26,.5)),url(../assets/valley-lake.webp)!important}
 nav b{font-size:19px;font-weight:700}
 nav span{color:var(--soft);font-size:15px;text-align:end}
 .main{background:var(--holly)!important;color:#fff}
@@ -142,7 +148,9 @@ input{display:block;width:100%;height:48px;margin-top:4px;padding:0 14px;font:50
 .people li span:first-child,#room-players li{justify-content:flex-start;flex:1}
 .people .me{background:rgba(255,190,92,.24);font-weight:700}
 #names{inset:0;overflow:hidden}
-#names span{position:absolute;left:0;top:0;padding:1px 10px;border-radius:9px;background:rgba(10,18,42,.55);font-weight:700;font-size:16px;white-space:nowrap}
+#names span{position:absolute;left:0;top:0;padding:1px 10px;border-radius:9px;background:rgba(10,18,42,.55);font-weight:700;font-size:16px;white-space:nowrap;text-align:center;border-bottom:3px solid transparent;line-height:1.2}
+#names small{display:block;font-size:12px;font-weight:500;color:#d5def5}
+#names small:empty{display:none}
 #invite{inset:auto auto var(--pad) var(--pad);margin:0;width:min(400px,90vw)}
 #invite-time{font:700 58px/1 "Grenze Gotisch",Georgia,serif;color:var(--candle);margin:0 0 10px}
 #invite-time:empty,#duel-note:empty{display:none}
@@ -199,7 +207,7 @@ dd{margin:0;font-weight:700}
   [data-screen=menu] #menu{grid-template:auto/minmax(0,.7fr) minmax(0,1fr);align-content:safe center;align-items:center;padding:10px 18px}
   #menu header{align-self:center}#menu header p{font-size:16px;margin-top:6px}
   nav{padding:8px;gap:5px;grid-template-columns:1fr 1fr}nav>button{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:50px;padding:4px 12px;line-height:1.2}nav>button span{font-size:13px;text-align:start}
-  nav>.main,nav>.options{grid-column:1/-1}nav>.main{min-height:46px;flex-direction:row;align-items:center;justify-content:space-between}.options button{min-height:42px}.keys,#tonight{display:none}
+  nav>.main,nav>.options,nav>.valleys{grid-column:1/-1}.valleys button{height:44px;padding:3px 10px}.valleys small{display:none}nav>.main{min-height:46px;flex-direction:row;align-items:center;justify-content:space-between}.options button{min-height:42px}.keys,#tonight{display:none}
   :root{--map:clamp(66px,calc(100dvh - 190px),100px)}#side{gap:5px}#mapbox{padding:4px}
   #bigbox{flex-direction:row}#bigmap{width:92vh;height:92vh}#bigbox ul{display:grid;max-width:150px}
 }

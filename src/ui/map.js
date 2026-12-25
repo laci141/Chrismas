@@ -4,7 +4,7 @@
 import { GATES } from '../sim/race.js';
 import { RIM } from '../sim/valley.js';
 
-const INK = { ground: '#090d1c', wood: '#101e28', trail: '#ffffff', side: '#0096ff', cut: '#28f046', guide: '#ff3cbe', red: '#e61928', star: '#ffdd28', ring: '#5c6c96' };
+const INK = { ground: '#090d1c', wood: '#101e28', ice: '#1d5a78', shore: '#7fd0ee', trail: '#ffffff', side: '#0096ff', cut: '#28f046', guide: '#ff3cbe', red: '#e61928', star: '#ffdd28', ring: '#5c6c96' };
 const SEATS = ['#ff5562', '#4fc07d', '#6f9bff', '#e6eaf2', '#f0a050', '#b083e8', '#f0d36a', '#4fc9d2'];
 const FULL = (RIM - 36) * 2; // metres across in the large map; no way leads further out
 const VIEW = 300; // metres across in the small map
@@ -34,6 +34,16 @@ export class ValleyMap {
     x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = INK.wood;
     for (const t of this.valley.trees) { x.beginPath(); x.arc(...at(t.x, t.z), 5 * scale, 0, 7); x.fill(); }
+    const { lake } = this.valley;
+    if (lake) {
+      x.fillStyle = INK.ice;
+      x.strokeStyle = INK.shore;
+      x.lineWidth = 2 * bold;
+      x.beginPath();
+      x.arc(...at(lake.x, lake.z), lake.r * scale, 0, 7);
+      x.fill();
+      x.stroke();
+    }
     x.lineCap = x.lineJoin = 'round';
     x.strokeStyle = INK.ring;
     x.lineWidth = 1.5 * bold;

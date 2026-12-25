@@ -1,9 +1,10 @@
 // A ghost lap as text that fits into a link, and back. Everything a friend needs is in the link itself, no server.
-// Bytes: version, name, time in ms, number of samples, then x, y, z and heading as changes of the change, and a check sum.
+// Bytes: version, valley, name, time in ms, number of samples, then x, y, z and heading as changes of the change, and a check sum.
 
 import { RATE } from './race.js';
+import { VALLEYS } from './valley.js';
 
-export const VERSION = 4; // changes with everything that makes laps faster or slower
+export const VERSION = 5; // changes with everything that makes laps faster or slower
 const STEPS = [10, 20, 10, 40]; // parts of a metre, and of a radian
 const [SHORTEST, LONGEST] = [10, 900]; // seconds
 const MOST = 12000; // characters; a usual lap needs about 1200
@@ -31,9 +32,9 @@ const toText = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).
 const toBytes = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 /** @returns text for the link, or null when the lap is too long to send */
-export async function packLap({ name, time, trace }) {
+export async function packLap({ name, time, trace, valley = VALLEYS[0] }) {
   if (!trace?.length || time > LONGEST) return null;
-  const out = [VERSION];
+  const out = [VERSION, VALLEYS.indexOf(valley)];
   const put = (v) => { let u = v < 0 ? -2 * v - 1 : 2 * v; while (u > 127) { out.push((u % 128) + 128); u = Math.floor(u / 128); } out.push(u); };
   const letters = new TextEncoder().encode(cleanName(name));
   put(letters.length);
@@ -58,7 +59,7 @@ export async function packLap({ name, time, trace }) {
   return text.length > MOST ? null : text;
 }
 
-/** @returns {name, time, trace}, or null when the text is damaged, cut off or from another version */
+/** @returns {name, time, trace, valley}, or null when the text is damaged, cut off or from another version */
 export async function unpackLap(text) {
   try {
     if (!/^[zr][\w-]+$/.test(text) || text.length > MOST) return null;
@@ -66,7 +67,9 @@ export async function unpackLap(text) {
     if (text[0] === 'z') bytes = await squeeze(bytes, DecompressionStream, 65536);
     const end = bytes.length - 2;
     if (bytes[0] !== VERSION || sum(bytes.subarray(0, end)) !== (bytes[end] | (bytes[end + 1] << 8))) return null;
-    let at = 1;
+    const valley = VALLEYS[bytes[1]];
+    if (!valley) return null;
+    let at = 2;
     const get = () => {
       let u = 0;
       for (let f = 1; ; f *= 128) {
@@ -89,7 +92,7 @@ export async function unpackLap(text) {
       for (const p of trace) { change += get(); v += change; p.push(v / step); }
     }
     if (at !== end || trace.some((p) => p.some((v) => !(Math.abs(v) < REACH)))) return null;
-    return { name, time, trace };
+    return { name, time, trace, valley };
   } catch {
     return null;
   }

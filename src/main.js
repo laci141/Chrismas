@@ -23,12 +23,13 @@ import { clock, Hud, nth } from './ui/hud.js';
 import { Lobby, SEAT_COLORS } from './ui/lobby.js';
 
 const $ = (id) => document.getElementById(id);
+const VALLEY_NAMES = { star: 'Star Valley', lake: 'Frozen Lake' };
 const LEVELS = { relaxed: 'Relaxed', keen: 'Keen', fierce: 'Fierce' };
 const QUALITY = { auto: 'Auto', high: 'High', low: 'Low' };
-const settings = { level: 'keen', quality: 'auto', muted: false, fps: false, name: '', paint: 'Red', ...load('settings', {}) };
-const records = { hunt: {}, eve: null, ghost: null, race: null, ...load('records', {}) };
+const settings = { level: 'keen', quality: 'auto', muted: false, fps: false, valley: 'star', name: '', paint: 'Red', ...load('settings', {}) };
+const records = { lands: {}, eve: null, race: null, ...load('records', {}) };
 // Times driven under other rules cannot be compared.
-if (records.rules !== VERSION) Object.assign(records, { rules: VERSION, ghost: null, hunt: {} });
+if (records.rules !== VERSION) Object.assign(records, { rules: VERSION, lands: {} });
 
 let screen = 'loading'; // loading, menu, room, invite, play, pause, done
 let mode = 'eve'; // eve, eve-race, hunt, race, ghost, duel, net
@@ -40,6 +41,7 @@ let hud;
 let input;
 let missions = new Missions(daySeed(), load('missions', null));
 let network;
+const lands = {}; // valleys that were visited, with their net of ways
 let way = null; // to the next star, or home
 let mapOpen = false;
 let lobby;
@@ -59,6 +61,18 @@ const show = (next) => {
   if (focus && !input?.touch) $(focus)?.focus({ preventScroll: true });
 };
 
+/** Best times of the valley on the screen. */
+const mine = () => (records.lands[world.valley.id] ??= { hunt: {}, ghost: null });
+
+/** Another valley. The first visit takes a moment, as the ground and the forest are made then. */
+function useValley(id) {
+  if (world.valley.id === id) return;
+  if (!lands[id]) { const valley = new Valley(id); lands[id] = { valley, network: new Network(valley) }; }
+  network = lands[id].network;
+  world.useValley(lands[id].valley);
+  hud.useValley(lands[id].valley);
+}
+
 function start(next, tank = {}) {
   mode = next;
   sound.wake();
@@ -71,7 +85,7 @@ function start(next, tank = {}) {
   } else {
     home = STARS;
     aurora = true;
-    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost' || next === 'duel', ghost: next === 'duel' ? rival : records.ghost, seed: next === 'ghost' || next === 'duel' ? 24 : 7 + Math.floor(Math.random() * 1000), ...tank });
+    game = new Race(world.valley, { level: settings.level, solo: next === 'ghost' || next === 'duel', ghost: next === 'duel' ? rival : mine().ghost, seed: next === 'ghost' || next === 'duel' ? 24 : 7 + Math.floor(Math.random() * 1000), ...tank });
     sound.play('race');
   }
   enter();
@@ -81,6 +95,7 @@ function start(next, tank = {}) {
 function enter() {
   openMap(false);
   way = null;
+  for (const id of ['toast', 'task-note']) $(id).classList.remove('show'); // an old note would start again with the panels
   document.body.classList.remove('danger', 'chase');
   hud.last.chase = hud.last.danger = chased = false;
   world.paint(game.racers);
@@ -137,6 +152,7 @@ function fillTasks() {
 function startOnline(m) {
   const seat = m.seats.indexOf(lobby.link.id);
   if (seat < 0) return;
+  useValley(m.valley);
   mode = 'net';
   seats = m.seats;
   sound.wake();
@@ -155,8 +171,16 @@ function lineUp(stars) {
   aurora = stars === STARS;
 }
 
+/** Behind the room screen stands the valley of the race. */
+function showRoomValley(room) {
+  if (!room || room.valley === world.valley.id) return;
+  useValley(room.valley);
+  game = new Hunt(world.valley);
+}
+
 function openRoom(code) {
   toMenu();
+  showRoomValley(lobby.room);
   show('room');
   lobby.open(code);
 }
@@ -170,11 +194,12 @@ async function openDuel() {
   toMenu(true);
   rival = lap;
   $('invite-title').textContent = lap ? `${lap.name} challenges you` : 'This link is damaged';
-  $('invite-text').textContent = lap ? `Beat this lap. ${lap.name}’s ghost drives beside you.` : 'It was cut off on the way or comes from another version of the game. Ask your friend to send it again.';
+  $('invite-text').textContent = lap ? `Beat this lap in ${VALLEY_NAMES[lap.valley]}. ${lap.name}’s ghost drives beside you.` : 'It was cut off on the way or comes from another version of the game. Ask your friend to send it again.';
   $('invite-time').textContent = lap ? formatTime(lap.time) : '';
   $('invite-go').textContent = lap ? `Race ${lap.name}’s ghost` : 'Drive your own lap';
   $('invite-go').onclick = () => start(lap ? 'duel' : 'ghost');
   if (lap) {
+    useValley(lap.valley);
     game = new Race(world.valley, { solo: true, ghost: lap, seed: 24 });
     world.snap(game.player);
   }
@@ -202,6 +227,7 @@ function showTable() {
 function toMenu(keep = false) {
   openMap(false);
   mode = 'eve';
+  useValley(settings.valley);
   rival = null;
   if (!keep && location.hash.startsWith('#lap=')) history.replaceState(null, '', location.pathname + location.search);
   way = null;
@@ -242,8 +268,8 @@ function finish(e) {
     if (e.home > (records.eve ?? -1)) { records.eve = e.home; store(); }
   } else if (game.kind === 'hunt') {
     const day = String(daySeed());
-    const best = records.hunt.day === day ? records.hunt.time : Infinity;
-    if (e.time < best) { records.hunt = { day, time: e.time }; store(); }
+    const best = mine().hunt.day === day ? mine().hunt.time : Infinity;
+    if (e.time < best) { mine().hunt = { day, time: e.time }; store(); }
     title.textContent = e.medal === 'finished' ? 'The sky is whole again' : `${e.medal[0].toUpperCase()}${e.medal.slice(1)} medal`;
     text.textContent = 'All twelve stars are home. Tomorrow they fall somewhere else.';
     rows([['Your time', formatTime(e.time)], ['Best today', formatTime(Math.min(best, e.time))], ['Gold', clock(game.medals.gold)], ['Silver', clock(game.medals.silver)], ['Bronze', clock(game.medals.bronze)]]);
@@ -259,8 +285,8 @@ function finish(e) {
     next.onclick = () => { if (again === 'eve-race') lineUp(home); else start('race'); };
   } else if (mode === 'duel') {
     const won = e.time < rival.time;
-    const lap = { time: e.time, trace: game.trace };
-    if (!records.ghost || e.time < records.ghost.time) { records.ghost = lap; store(); }
+    const lap = { time: e.time, trace: game.trace, valley: world.valley.id };
+    if (!mine().ghost || e.time < mine().ghost.time) { mine().ghost = lap; store(); }
     title.textContent = won ? `You beat ${rival.name}` : `${rival.name} was faster`;
     text.textContent = won ? `Send your lap back and see if ${rival.name} can answer.` : 'Try again, or send your lap back all the same.';
     $('versus').hidden = false;
@@ -274,12 +300,12 @@ function finish(e) {
     next.textContent = 'Try again';
     next.onclick = () => start('duel');
   } else {
-    const old = records.ghost?.time;
-    if (e.better) { records.ghost = { time: e.time, trace: game.trace }; store(); }
+    const old = mine().ghost?.time;
+    if (e.better) { mine().ghost = { time: e.time, trace: game.trace, valley: world.valley.id }; store(); }
     title.textContent = !old ? 'First lap saved' : e.better ? 'New best lap' : 'The ghost was faster';
     text.textContent = e.better ? 'Send this lap to a friend. Your ghost drives beside them.' : 'Try again: your best lap drives beside you.';
-    rows([['Your lap', formatTime(e.time)], ['Best lap', formatTime(records.ghost.time)], ...(old ? [['Difference', `${e.time < old ? '−' : '+'}${Math.abs(e.time - old).toFixed(2)} s`]] : [])]);
-    duel.offer(records.ghost, { label: e.better ? 'Challenge a friend' : 'Send my best lap', main: e.better });
+    rows([['Your lap', formatTime(e.time)], ['Best lap', formatTime(mine().ghost.time)], ...(old ? [['Difference', `${e.time < old ? '−' : '+'}${Math.abs(e.time - old).toFixed(2)} s`]] : [])]);
+    duel.offer(mine().ghost, { label: e.better ? 'Challenge a friend' : 'Send my best lap', main: e.better });
     next.textContent = 'Next lap';
     next.onclick = () => start('ghost');
   }
@@ -301,6 +327,11 @@ function handle(e) {
   else if (e.type === 'go') hud.count('Go!');
   else if (e.type === 'out' && e.id !== 0) {
     if (chased) { chased = false; sound.event({ type: 'safe' }); hud.say('Safe!', 'green', `${e.name} is out, ${e.left} left`); } else hud.say(`${e.name} is out, ${e.left} left`);
+  } else if (e.type === 'slide') {
+    if (game.racers[0].dist < game.avalanche.from + 45) hud.say('Avalanche!', 'red', `Keep to the ${e.side > 0 ? 'right' : 'left'}`);
+  } else if (e.type === 'buried') {
+    sound.event(e);
+    if (e.mine) { world.shake = 0.8; hud.say('Caught by the avalanche!', 'red'); }
   } else if (e.type === 'wind') { if (!game.chase && performance.now() - windSaid > 9000) { windSaid = performance.now(); hud.say('Slipstream!', '', 'Pull out and pass'); } sound.event(e); }
   else if (e.type === 'gift') {
     world.burst(e.gift);
@@ -324,6 +355,13 @@ function explain(wish, p) {
   pressed = wish.boost;
   if (!input.touch || auto || game.done || waiting < 0) return;
   if (wish.gas) waiting = -1; else if (!(game.time < 0) && (waiting += 1 / 120) > 2) { waiting = -1; hud.say('Hold Gas to drive'); }
+}
+
+/** How loud the avalanche is here, 0 to 1. */
+function rumbling() {
+  const { avalanche: a } = game;
+  if (!a?.active || screen !== 'play') return 0;
+  return a.weight * Math.min(1, a.time / 2) * (a.time > 5.5 ? 0.35 : 1) * Math.max(0, 1 - Math.abs(a.from - game.racers[0].dist) / 260);
 }
 
 let wayAge = 0;
@@ -354,7 +392,7 @@ const loop = new FixedLoop({
     if (screen === 'play') hud.update(game, home, world.yaw, way);
     if (mapOpen && mode === 'net') hud.map.drawLarge(game, home, way);
     const p = game.player;
-    sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play', drums: Boolean(screen === 'play' && !game.done && game.chase) });
+    sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play', drums: Boolean(screen === 'play' && !game.done && game.chase), rumble: rumbling() });
     if (screen === 'play' && !document.hidden) pace.frame(elapsed);
   },
 });
@@ -381,6 +419,7 @@ function applyQuality() {
 }
 
 function fillMenu() {
+  for (const b of document.querySelectorAll('[data-valley]')) b.setAttribute('aria-pressed', b.dataset.valley === settings.valley);
   $('set-level').textContent = `Rivals: ${LEVELS[settings.level]}`;
   $('set-quality').textContent = `Graphics: ${QUALITY[settings.quality]}`;
   $('set-fps').textContent = `FPS: ${settings.fps ? 'on' : 'off'}`;
@@ -392,9 +431,9 @@ function fillMenu() {
   $('set-paint').disabled = missions.paints.length < 2;
   if (world.color !== paint.color) { world.color = paint.color; world.paint(); }
   $('best-eve').textContent = records.eve === null ? 'Collect, then race' : `Best: ${records.eve} stars`;
-  $('best-hunt').textContent = records.hunt.day === String(daySeed()) ? `Today: ${formatTime(records.hunt.time)}` : 'New places every day';
+  $('best-hunt').textContent = mine().hunt.day === String(daySeed()) ? `Today: ${formatTime(mine().hunt.time)}` : 'New places every day';
   $('best-race').textContent = records.race ? `Best: ${nth(records.race)} place` : 'Eight sleighs, three finish';
-  $('best-ghost').textContent = records.ghost ? `Best: ${formatTime(records.ghost.time)}` : 'Against your own best lap';
+  $('best-ghost').textContent = mine().ghost ? `Best: ${formatTime(mine().ghost.time)}` : 'Against your own best lap';
 }
 
 const turn = (key, list) => { const names = Object.keys(list); settings[key] = names[(names.indexOf(settings[key]) + 1) % names.length]; save('settings', settings); fillMenu(); };
@@ -424,8 +463,10 @@ async function boot() {
   try {
     const assets = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; loading.step(); });
     await letters();
-    const valley = new Valley();
+    if (!VALLEY_NAMES[settings.valley]) settings.valley = 'star';
+    const valley = new Valley(settings.valley);
     network = new Network(valley);
+    lands[valley.id] = { valley, network };
     world = new World($('view'), valley, assets);
     pictures = assets.pictures;
     hud = new Hud(valley);
@@ -440,6 +481,7 @@ async function boot() {
   world.warm(pictures);
   input = new Input($('touch'), act, () => screen === 'play');
   for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => start(b.dataset.start);
+  for (const b of document.querySelectorAll('[data-valley]')) b.onclick = () => { settings.valley = b.dataset.valley; save('settings', settings); toMenu(); };
   $('set-level').onclick = () => turn('level', LEVELS);
   $('set-quality').onclick = () => { turn('quality', QUALITY); applyQuality(); };
   $('set-sound').onclick = mute;
@@ -462,11 +504,11 @@ async function boot() {
     };
   }
   lobby = new Lobby({
-    touch: () => input.touch,
+    touch: () => input.touch, valley: () => settings.valley, valleys: VALLEY_NAMES,
     levels: LEVELS, name: () => settings.name, saveName: (name) => { settings.name = name; save('settings', settings); },
     onStart: startOnline,
     onMessage: (m) => { if (mode === 'net') game.hear(m, seats); },
-    onRoom: (room) => { if (mode === 'net') { game.setPeople(lobby.isHost, (seat) => room.players.some((p) => p.id === seats[seat])); if (screen === 'done') showTable(); } },
+    onRoom: (room) => { if (mode === 'net') { game.setPeople(lobby.isHost, (seat) => room.players.some((p) => p.id === seats[seat])); if (screen === 'done') showTable(); } else showRoomValley(room); },
     onLost: () => { if (mode === 'net') { toMenu(); show('room'); } },
   });
   duel = new Duel({
