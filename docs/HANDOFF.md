@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a célfotó és a közös csillaggyűjtés online volt. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a gáz elengedésekor és hátulról jött ütközéskor tapasztalt lefagyás javítása volt. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -108,6 +108,10 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Telefonon akadozott, `Low` mellett is | Képkockánként 642 ezer háromszög és 11 élő üvegelmosás; 10 FPS alatt a lassulásfigyelő nem indult el | `Field`, csempézett talaj, könnyű modellek, elmosás nélküli panelek, `Pace` |
 | Örökre a betöltő képernyőn maradt | Ha a betűtípus, a three.js vagy egy kép nem jött meg, semmi nem szólt | Újrapróbálás, időkorlát a betűkre, érthető szöveg és `Try again` gomb (`loading` az `index.html` fájlban) |
 | Kis telefonon egymásra lógtak a panelek | A bal felső panel szélességét a szöveg szabta meg | Legnagyobb szélesség és külön szabály 365 képpont alatt |
+| Verseny közben egy pillanatra megállt a kép | A könnyebb képhez a játék 22–31 rajzolóprogramot épített újra | Menet közben semmi nem épít programot, `World.warm()` előre elkészíti; `freeze.cjs` számolja |
+| Kilökve, orral a fának a szán gázra sem indult | Egyenes kormánnyal a fának húzott | Magától a szabad oldal felé fordul (`wall` a `sleigh.js` fájlban) |
+| Hátulról belementek az álló játékosba | A gépi ellenfél nem nézte a lassabb szánt maga előtt | Kikerüli (`_around` a `race.js` fájlban) |
+| Célfotó után ott maradt az eredmény | A `#done.pictured` szabálya a rejtett panelt is megjelenítette | Csak az eredmény képernyőjén érvényes |
 | 404 az élő címen | A repó még nem volt bekötve, és a Cloudflare `chrismas` nevet ajánlott | Project name: `starfall-sleigh`, üres build, `npx wrangler deploy` |
 
 ## 5. Tudnivalók a munkához

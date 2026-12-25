@@ -102,6 +102,7 @@ try:
     point('the photo of the finish', until('STARFALL.screen === "done" && document.querySelector("#photo img").naturalWidth === 640 && !document.getElementById("photo").hidden', 40))
     browser.save_screenshot(str(out / f'{name}-photo.png'))
     js('STARFALL.auto = false; STARFALL.toMenu(); document.querySelector("[data-valley=star]").click()')
+    point('the result makes room for the menu', until('getComputedStyle(document.getElementById("done")).display === "none"', 10))
     browser.find_element(By.CSS_SELECTOR, '[data-start=race]').click()
     keys().key_down('w').perform()
     point('W drives', until('STARFALL.game.player.speed > 5', 60))

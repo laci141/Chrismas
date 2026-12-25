@@ -94,6 +94,14 @@ function start(next, tank = {}) {
 
 /** The game that was just made begins. */
 function enter() {
+  if (heavy) {
+    // Never in the middle of a game: the change rebuilds the programs of the graphics card, and the picture stands still.
+    heavy = false;
+    settings.weak = true;
+    save('settings', settings);
+    applyQuality();
+    world.warm();
+  }
   openMap(false);
   way = null;
   for (const id of ['toast', 'task-note']) $(id).classList.remove('show'); // an old note would start again with the panels
@@ -457,22 +465,20 @@ const loop = new FixedLoop({
 });
 
 // Too slow: first fewer pixels, then simpler shadows. Only "Auto" may go from High to Low; High stays as it was chosen.
+let heavy = false; // "Auto" takes Low from the next game on
 const pace = new Pace({
   slower() {
     if (settings.quality === 'high') return false;
-    if (world.slower()) return true;
-    if (world.quality === 'low') return false;
-    world.setQuality('low');
-    document.body.classList.add('lite');
-    return true;
+    if (settings.quality === 'auto' && world.quality === 'high' && world.step > 0) heavy = true;
+    return world.slower();
   },
-  back: () => world.back(2),
+  back: () => { heavy = false; world.back(2); },
 });
 const fps = new Fps($('fps'));
 
 function applyQuality() {
   const small = matchMedia('(pointer: coarse)').matches;
-  world.setQuality(settings.quality === 'auto' ? (small ? 'low' : 'high') : settings.quality);
+  world.setQuality(settings.quality === 'auto' ? (small || settings.weak ? 'low' : 'high') : settings.quality);
   document.body.classList.toggle('lite', world.quality === 'low');
   pace.reset();
 }
@@ -537,12 +543,12 @@ async function boot() {
   }
   loading.done();
   applyQuality();
-  world.warm(pictures);
+  world.warm();
   input = new Input($('touch'), act, () => screen === 'play');
   for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => start(b.dataset.start);
   for (const b of document.querySelectorAll('[data-valley]')) b.onclick = () => { settings.valley = b.dataset.valley; save('settings', settings); toMenu(); };
   $('set-level').onclick = () => turn('level', LEVELS);
-  $('set-quality').onclick = () => { turn('quality', QUALITY); applyQuality(); };
+  $('set-quality').onclick = () => { settings.weak = heavy = false; turn('quality', QUALITY); applyQuality(); world.warm(); };
   $('set-sound').onclick = mute;
   $('set-fps').onclick = () => { settings.fps = !settings.fps; save('settings', settings); fps.show(settings.fps); fillMenu(); };
   $('set-full').hidden = !document.fullscreenEnabled;
