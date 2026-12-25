@@ -22,11 +22,13 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - Anything solid goes in with `valley.addSolid`; trees, rocks and the golden present keep away from it. Ways come first: trees and rocks also keep away from the trail and from `valley.paths`.
 - `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.
 - Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh, also its hits; the host drives the empty places and decides who is out (`netrace.js`). A new message type needs a line in both files. The field comes from the seed.
+- Knockout: `LAPS`, `GATES`, `GRID` in `race.js`. Laps times gates minus one sleighs drop out, so with a field of 8 that has to stay 5 for three at the finish.
 - A ghost lap in a link (`#lap=`): bytes in `src/sim/duel.js`, panel in `src/ui/duel.js`. Raise `VERSION` when the trail or the format changes.
 - Phones: nothing drives by itself, `read()` turns a released gas into a part of the brake. Steering in `src/core/input.js` (`wheel`), help in races in `pilot.js` (`steady`). `src/core/pace.js` asks for a lighter picture, `LOW` in `world.js` holds the steps.
 - Things that stand in large numbers go through `Field` (`src/render/field.js`), which draws only what is in view. The sky is drawn last. On "Low" (`body.lite`) nothing over the moving picture may use `backdrop-filter`.
 - Map (`src/ui/map.js`): white trail, blue paths, green dashed shortcuts, pink way; only stars are yellow.
 - Models: `tools/build-models.py` from `raw/`, then `tools/make-light.mjs` for the light triangles of "Low". The joints of the legs stand twice, in that script and in `LEGS` (`src/render/sleighs.js`). `*-mask.webp`: red = takes the colour of the player, green = shines.
+- Rock: `raw/basalt.jpg` through `tools/make-rock.py` to `cliff.webp`, for the slopes (`ground.js`) and the boulders (`rocks.js`).
 - Scenery: `tools/make-scenery.py`; `src/render/buildings.js` counts in pixels of the picture at 2576 wide. Sky: a level strip of the Milky Way, four times round, mirrored (`tools/make-snow.py`).
 
 ## Tests

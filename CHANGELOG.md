@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Boulders on slopes no longer hang in the air on their lower side.
 - The game stayed on the loading screen for ever when the letters, the 3D library or a picture did not arrive. Lost files are fetched again, the letters are not waited for, and the screen says what is wrong.
 - On phones 320 to 390 pixels wide the panels covered each other, and the top of the menu could not be reached.
 - In windows about 900 to 1024 pixels wide the tasks covered the list of keys.
@@ -18,6 +19,9 @@
 
 ### Changed
 
+- Cliffs and boulders are made of basalt columns with snow on the ledges (`raw/basalt.jpg`, `tools/make-rock.py`), and more of the rock can be seen.
+- The knockout race has one lap with five gates instead of two laps, about 2:20 instead of 4:30, also online. The player starts from the fifth place, which keeps it as hard as before.
+- The large map shows the start and all gates of a race, and the panel counts gates instead of laps.
 - Finished work now goes through pull requests; `CLAUDE.md` and `docs/HANDOFF.md` say so and list the work of the day before.
 
 ## 2026-12-24

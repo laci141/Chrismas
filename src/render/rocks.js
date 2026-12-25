@@ -31,9 +31,9 @@ export function placeRocks(scene, rocks, picture) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW, vN; uniform sampler2D uRock;')
       .replace('#include <map_fragment>', `
-        vec3 n = normalize(vN); vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z;
-        vec3 stone = texture2D(uRock, vW.zy * .28).rgb * w.x + texture2D(uRock, vW.xz * .28).rgb * w.y + texture2D(uRock, vW.xy * .28).rgb * w.z;
-        diffuseColor.rgb = mix(stone * .85, vec3(.88, .92, 1.), smoothstep(.45, .68, n.y + stone.g * .22));`);
+        vec3 n = normalize(vN); vec3 w = pow(abs(n), vec3(4.)); w.y *= .15; w /= w.x + w.y + w.z;
+        vec3 stone = texture2D(uRock, vW.zy * .22).rgb * w.x + texture2D(uRock, vW.xz * .22).rgb * w.y + texture2D(uRock, vW.xy * .22).rgb * w.z;
+        diffuseColor.rgb = mix(stone, vec3(.88, .92, 1.), smoothstep(.74, .92, n.y + (stone.g - .4) * .14)); // snow only on top, columns upright (w.y)`);
   };
   const object = new THREE.Object3D();
   return [0, 1, 2].map((kind) => {

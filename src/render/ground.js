@@ -70,11 +70,11 @@ export function buildGround(scene, valley, cliff, lamps) {
         snow = mix(snow, vec3(.66, .73, .88) * (.94 + .12 * vnoise(vW.xz * vec2(1.7, 1.7))), trail * .85);
         // Two worn tracks and a low bank of snow show the side paths.
         snow *= 1. - .16 * side * smoothstep(.75, .35, abs(ways.g - 1.1)); snow += .10 * smoothstep(1.1, .0, abs(ways.g - 5.3)) * (1. - smoothstep(8.6, 7.2, ways.r));
-        float rock = smoothstep(.74, .56, wn.y + (vnoise(vW.xz * .16) - .5) * .22) * (1. - trail);
+        float rock = smoothstep(.82, .66, wn.y + (vnoise(vW.xz * .16) - .5) * .22) * (1. - trail);
         if (rock > .01) {
-          vec3 w = pow(abs(wn), vec3(4.)); w /= w.x + w.y + w.z;
+          vec3 w = pow(abs(wn), vec3(4.)); w.y *= .15; w /= w.x + w.y + w.z;
           vec3 stone = texture2D(uCliff, vW.zy * .06).rgb * w.x + texture2D(uCliff, vW.xz * .06).rgb * w.y + texture2D(uCliff, vW.xy * .06).rgb * w.z;
-          snow = mix(snow, stone * .8, rock);
+          snow = mix(snow, stone * .9, rock);
         }
         diffuseColor.rgb = snow;`)
       .replace('#include <normal_fragment_maps>', `
