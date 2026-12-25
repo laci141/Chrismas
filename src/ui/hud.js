@@ -13,10 +13,12 @@ export { clock, nth };
 
 export class Hud {
   constructor(valley) {
-    this.valley = valley;
-    this.map = new ValleyMap(valley, $('map'), $('bigmap'));
+    this.maps = {};
     this.last = {};
+    this.useValley(valley);
   }
+
+  useValley(valley) { this.map = this.maps[valley.id] ??= new ValleyMap(valley, $('map'), $('bigmap')); }
 
   /** Writes only what changed; touching the page every frame costs time. */
   #text(id, value) { if (this.last[id] !== value) { this.last[id] = value; $(id).textContent = value; } }

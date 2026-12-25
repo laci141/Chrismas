@@ -4,6 +4,9 @@
 
 ### Added
 
+- A second valley, Frozen Lake: 2.4 km with a slippery lake that mirrors the northern lights, and a gorge of basalt. Every mode works in both; best laps are kept for each. Online the host chooses, challenge links remember it.
+- Once in a race an avalanche comes down from the left. It rumbles for three seconds first; whoever is caught is slowed and pushed aside, a lane on the right stays free.
+- Rivals with habits: Holly slipstreams, Juniper is quick in bends, Frost throws snowballs, Ember starts fast, Clove blocks, Birch is strong at the end, Aster gains from jumps. The two nearest in front carry their names.
 - Slipstream: 4 to 20 m behind another sleigh everybody gets up to 12 % faster and keeps the swing for a moment, with streaks of air and a blue speed panel. Also online.
 - Drama at the gates: the last one hears a drum roll, sees a red edge that rises slowly, and reads whom to pass; "Safe!" when it worked.
 - A clean landing after a jump gives 20 % boost.
@@ -13,6 +16,7 @@
 
 ### Fixed
 
+- An old note no longer shows up again when the next race starts.
 - On phones the panel above the map did not turn red for the last one.
 - Boulders on slopes no longer hang in the air on their lower side.
 - The game stayed on the loading screen for ever when the letters, the 3D library or a picture did not arrive. Lost files are fetched again, the letters are not waited for, and the screen says what is wrong.

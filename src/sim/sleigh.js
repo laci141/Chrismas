@@ -11,6 +11,7 @@ const BRAKE = 24 * PACE;
 export const WIND = 0.12; // more top speed in the full slipstream
 const FLIGHT = 0.34; // seconds in the air that count as a jump, not a hop
 const JUMP = 0.2; // part of the tank for a clean landing
+const ICE = 0.38; // hold on ice, share of the hold on snow
 const TURN = PACE ** 0.3; // slower sleighs also turn a little slower
 const FALL = 20;
 export const RADIUS = 1.5;
@@ -76,7 +77,7 @@ export class Sleigh {
       else if (!gas) ahead -= ahead * (0.28 + 0.25 * flat) * dt;
       const [gx, gz] = valley.slopeAt(this.x, this.z);
       ahead -= clamp((gx * sin + gz * cos) * 8.5, -5, 6.5) * PACE * dt;
-      const grip = (this.drifting ? 1.5 : 7) * (1 - 0.09 * this.load);
+      const grip = (valley.icy?.(this.x, this.z) ? ICE : 1) * (this.drifting ? 1.5 : 7) * (1 - 0.09 * this.load);
       const kept = left * Math.exp(-grip * dt);
       // Sideways speed is turned into forward speed, otherwise every corner would brake hard.
       const total = Math.hypot(ahead, left);

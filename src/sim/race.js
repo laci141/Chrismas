@@ -3,7 +3,9 @@
 
 import { clamp, createRng, mod } from '../core/math.js';
 import { Gifts, Snowballs, strike, targetOf, unwrap } from './gifts.js';
+import { Avalanche } from './avalanche.js';
 import { followTrail } from './pilot.js';
+import { habitOf, lane as habitLane, NAMES, strength } from './rivals.js';
 import { collide, PACE, REST, Sleigh } from './sleigh.js';
 
 export const LAPS = 1;
@@ -17,7 +19,6 @@ const GRID = 4; // place at the start, counted from 0; from the back the short r
 export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
 export const RATE = 0.125; // seconds between two ghost samples
 export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.89, 0.96], fierce: [0.97, 1.05] };
-export const NAMES = ['Holly', 'Juniper', 'Frost', 'Ember', 'Clove', 'Birch', 'Aster'];
 
 export class Race {
   constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, slot = GRID, seed = 7 } = {}) {
@@ -34,17 +35,21 @@ export class Race {
     const rng = createRng(seed);
     const count = solo ? 1 : FIELD;
     const [slow, quick] = LEVELS[level];
+    // Who is quick changes from race to race; the habits stay.
+    const rank = NAMES.map((_, i) => i);
+    for (let i = rank.length - 1; i > 0; i--) { const k = Math.floor(rng() * (i + 1)); [rank[i], rank[k]] = [rank[k], rank[i]]; }
     this.racers = Array.from({ length: count }, (_, i) => {
       // Rivals fill the grid from the back, the quickest in front; the player has a place of their own.
-      const at0 = solo ? 0 : i === count - 1 ? slot : count - 1 - i - (count - 1 - i <= slot ? 1 : 0);
+      const place = count - 1 - (rank[i] ?? 0);
+      const at0 = solo ? 0 : i === count - 1 ? slot : place - (place <= slot ? 1 : 0);
       const s = -6 - at0 * 5.5;
       const lane = solo ? 0 : at0 % 2 ? 3.4 : -3.4;
       const at = valley.trail(s, lane);
       const sleigh = new Sleigh(valley).place(at.x, at.z, at.h);
       const me = i === count - 1 ? 0 : i + 1;
-      if (me) Object.assign(sleigh, { power: slow + (quick - slow) * ((me - 1) / (count - 2)) });
+      if (me) Object.assign(sleigh, { power: slow + (quick - slow) * (rank[i] / (count - 2)) });
       else sleigh.tank = tank;
-      return { id: me, name: me ? NAMES[me - 1] : 'You', sleigh, dist: s, lane: lane, base: (rng() - 0.5) * 9, phase: rng() * 9, lost: 0, out: false, time: null, temper: 0.93 + rng() * 0.12 };
+      return { id: me, name: me ? NAMES[me - 1] : 'You', habit: me ? habitOf(NAMES[me - 1]) : null, careful: rng() < 0.7, sleigh, dist: s, lane: lane, base: (rng() - 0.5) * 9, phase: rng() * 9, lost: 0, out: false, time: null, temper: 0.93 + rng() * 0.12 };
     }).sort((a, b) => a.id - b.id);
     this.player = this.racers[0].sleigh;
     this.sleighs = this.racers.map((r) => r.sleigh);
@@ -60,6 +65,7 @@ export class Race {
     // Alone there is nobody to throw at.
     this.gifts = new Gifts(valley, { seed, kinds: solo ? ['turbo', 'rush'] : undefined });
     this.balls = new Snowballs();
+    this.avalanche = solo ? null : new Avalanche(valley);
   }
 
   /** Racers still in, best first. */
@@ -93,6 +99,7 @@ export class Race {
       if (force > 3 * PACE && live[i].id === 0) this.events.push({ type: 'nudge', force });
     }
     this._winds(dt, live);
+    this.avalanche?.step(dt, live, live, this.events);
     this._shards(dt, live);
     this._presents(dt, live);
     if (this.done) return;
@@ -106,12 +113,15 @@ export class Race {
   }
 
   _rival(r, me) {
-    const lane = clamp(r.base + Math.sin(r.dist * 0.013 + r.phase) * 2.4, -5.5, 5.5);
+    const usual = clamp(r.base + Math.sin(r.dist * 0.013 + r.phase) * 2.4, -5.5, 5.5);
+    if (r.habit && (r.look = (r.look ?? 0) + 1) % 12 === 1) r.wish = habitLane(r, this); // ten times a second is enough
+    const lane = (r.careful ? this.avalanche?.advice(r.dist) : null) ?? r.wish ?? usual;
     r.lane += (lane - r.lane) * 0.01;
+    if (r.habit === 'jumps' && r.sleigh.clean) r.sleigh.push = Math.max(r.sleigh.push, 1.1);
     // A little help for those behind the player, a little less haste for those far in front.
     const gap = clamp((me.dist - r.dist) / (260 * PACE), -0.055, 0.045);
     r.base0 ??= r.sleigh.power;
-    r.sleigh.power = r.base0 + (r.id ? gap : 0);
+    r.sleigh.power = r.base0 + (r.id ? gap : 0) + strength(r, this);
     return followTrail(r.sleigh, mod(r.dist, this.valley.length), r.lane, r.temper);
   }
 
@@ -177,7 +187,7 @@ export class Race {
 
   _presents(dt, live) {
     this.gifts.step(dt, live, (g, r) => {
-      const target = g.kind === 'snowball' ? targetOf(r, this.order) : null;
+      const target = g.kind === 'snowball' || r.habit === 'throws' ? targetOf(r, this.order) : null;
       if (target) this._throw(r, target); else unwrap(g.kind, r.sleigh);
       this._taken(g, r, Boolean(target));
     });
@@ -229,5 +239,5 @@ export class Race {
     this.events.push({ type: 'finish', place, time: this.time, reached: me.time !== null, better });
   }
 
-  auto() { return followTrail(this.player, mod(this.racers[0].dist, this.valley.length), 0, 1.05); }
+  auto() { return followTrail(this.player, mod(this.racers[0].dist, this.valley.length), this.avalanche?.advice(this.racers[0].dist) ?? 0, 1.05); }
 }

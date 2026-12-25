@@ -37,6 +37,21 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
     await page.screenshot({ path: `${process.argv[2] ?? 'preview'}/mobile-menu-${name}.png` });
   }
 
+  // The valley is chosen in the menu, remembered, and has records of its own.
+  await page.tap('[data-valley=lake]');
+  await page.waitForFunction(() => STARFALL.world.valley.id === 'lake' && STARFALL.game.valley.id === 'lake', null, { timeout: 30000 });
+  await page.reload();
+  await page.waitForFunction(() => globalThis.STARFALL?.screen === 'menu', null, { timeout: 45000 });
+  assert.equal(await page.getAttribute('[data-valley=lake]', 'aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => STARFALL.world.valley.id), 'lake');
+  await page.evaluate(() => STARFALL.start('race'));
+  await page.waitForTimeout(800);
+  const lake = await page.evaluate(() => { const { loop, world: { renderer: r } } = STARFALL; r.info.autoReset = false; r.info.reset(); loop.render(1, 0.016, 0); r.info.autoReset = true; return r.info.render.triangles; });
+  console.log('one frame at the lake on Low:', lake);
+  assert.ok(lake < MOST);
+  await page.evaluate(() => STARFALL.toMenu());
+  await page.tap('[data-valley=star]');
+
   // The FPS display is switched in the menu and remembered.
   assert.equal(await page.locator('#fps').isVisible(), false);
   await page.tap('#set-fps');

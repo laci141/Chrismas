@@ -18,6 +18,8 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - `src/sim` knows nothing about the browser. `Hunt` and `Race` report through `events`; `src/main.js` reads them.
 - Speed: change only `TOP` in `sleigh.js`. Everything that depends on speed is multiplied by `PACE`; new rules and pictures have to do the same. Then raise `VERSION` in `duel.js`; that also clears best laps.
 - Loading: the script in `index.html` (`loading`) speaks up when files are missing, so it must not depend on any other file. Nothing may wait for the fonts without a limit.
+- Two valleys: `PLANS` in `valley.js` (corners, jumps, lake, gorge, place of the avalanche). `useValley()` in `main.js` changes ground, map and ways; `World.lands` keeps those seen once. The ground shader is made for each valley, hence its `customProgramCacheKey`. The worker has its own list `VALLEYS`.
+- Avalanche: rules in `src/sim/avalanche.js`, computed by everybody from the place of the leader; picture in `src/render/snowslide.js`. Habits of the rivals: `src/sim/rivals.js`. After a change to either, check that a middling driver still finishes about as often.
 - `Valley.heightAt` uses exactly the triangles of the drawn ground. Change both together.
 - Anything solid goes in with `valley.addSolid`; trees, rocks and the golden present keep away from it. Ways come first: trees and rocks also keep away from the trail and from `valley.paths`.
 - `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.
@@ -34,5 +36,5 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 
 ## Tests
 
-- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `thrill.cjs`, `mobile.cjs`, `plan.cjs pc`, `phone`, `sizes`, `loading`, and `online.cjs server`, `room`, `race`. `engines.py` runs the game in Firefox and WebKit. Results by point: `docs/TESZTJELENTES.md`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
+- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `thrill.cjs`, `mobile.cjs`, `plan.cjs pc`, `phone`, `sizes`, `loading`, and `online.cjs server`, `room`, `race`. `engines.py` runs the game in Firefox and WebKit. Results by point: `docs/TESZTJELENTES.md`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `valleys.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
 - There is no graphics card in the cloud: frame times measured there say nothing.

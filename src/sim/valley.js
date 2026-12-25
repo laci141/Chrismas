@@ -12,12 +12,24 @@ export const TRAIL_HALF = 8; // half width of the groomed trail
 export const PATH_HALF = 4.6; // half width of side paths and shortcuts
 export const DROP = 13; // radius around the village tree where stars are handed over
 
-const CORNERS = [[-60, -116], [60, -120], [168, -172], [262, -120], [252, 0], [312, 95], [245, 200], [122, 168], [36, 232], [-70, 300], [-188, 236], [-172, 122], [-255, 45], [-300, -80], [-206, -168]];
+/** The valleys. `corners` of the trail; `jumps`, shares of the lap; `shift` moves the pattern of the hills; `slide` is
+ *  where the avalanche comes down: share of the lap, side it comes from (+1 left). */
+const PLANS = {
+  star: {
+    corners: [[-60, -116], [60, -120], [168, -172], [262, -120], [252, 0], [312, 95], [245, 200], [122, 168], [36, 232], [-70, 300], [-188, 236], [-172, 122], [-255, 45], [-300, -80], [-206, -168]],
+    jumps: [0.2, 0.46, 0.79], shift: [40, 11], slide: { at: 0.618, side: 1 },
+  },
+  lake: {
+    corners: [[-40, -128], [60, -140], [140, -225], [262, -232], [325, -130], [262, -35], [292, 62], [338, 165], [250, 262], [132, 214], [40, 142], [-52, 186], [-128, 296], [-248, 282], [-322, 176], [-246, 72], [-300, -36], [-304, -176], [-196, -262], [-128, -172]],
+    jumps: [0.13, 0.45, 0.86], shift: [140, 61], slide: { at: 0.615, side: 1 },
+    lake: { x: 286, z: 106, r: 92, y: -6 }, gorge: [0.585, 0.715],
+  },
+};
+export const VALLEYS = Object.keys(PLANS);
 // Side paths leave the trail and come back to it: share of the lap, and how far out (+ left) they lead.
 const LOOPS = [[0.035, -74], [0.105, 62], [0.17, -58], [0.245, 88], [0.315, -66], [0.385, 72], [0.45, -78], [0.515, -92], [0.585, 70], [0.655, -72], [0.725, 80], [0.79, -64], [0.865, -84], [0.935, 60]];
 const CUTS = [0.03, 0.27, 0.52, 0.77]; // share of the lap where shortcuts to the village begin
 const DS = 3;
-const JUMPS = [0.2, 0.46, 0.79]; // share of the lap where a kicker stands
 
 function spline(points) {
   const dense = [];
@@ -33,7 +45,10 @@ function spline(points) {
 }
 
 export class Valley {
-  constructor(seed = 1224) {
+  constructor(id = 'star', seed = 1224) {
+    this.id = id in PLANS ? id : 'star';
+    this.plan = PLANS[this.id];
+    this.lake = this.plan.lake ?? null;
     this.seed = seed;
     this.#layTrail();
     this.#raise();
@@ -46,13 +61,14 @@ export class Valley {
 
   #wild(x, z) {
     const r = Math.hypot(x, z);
-    const hills = (fbm2(x * 0.0085 + 40, z * 0.0085 + 11, 4) - 0.5) * 46 + (fbm2(x * 0.034, z * 0.034 + 70, 2) - 0.5) * 5;
+    const [a, b] = this.plan.shift;
+    const hills = (fbm2(x * 0.0085 + a, z * 0.0085 + b, 4) - 0.5) * 46 + (fbm2(x * 0.034, z * 0.034 + 70, 2) - 0.5) * 5;
     const crags = 0.65 + 0.7 * fbm2(x * 0.017 + 5, z * 0.017 + 90, 3);
     return hills * smoothstep(VILLAGE, VILLAGE + 90, r) + smoothstep(RIM - 70, HALF, r) * 92 * crags;
   }
 
   #layTrail() {
-    const dense = spline(CORNERS);
+    const dense = spline(this.plan.corners);
     const at = [0];
     for (let i = 1; i <= dense.length; i++) {
       const [a, b] = [dense[i - 1], dense[i % dense.length]];
@@ -85,7 +101,8 @@ export class Valley {
       for (let k = -reach; k <= reach; k++) sum += raw[next(i + k)];
       this.py[i] = sum / (2 * reach + 1);
     }
-    this.jumps = JUMPS.map((share) => share * this.length);
+    if (this.lake) for (let i = 0; i < count; i++) this.py[i] = lerp(this.lake.y, this.py[i], smoothstep(this.lake.r - 6, this.lake.r + 40, this.shore(this.px[i], this.pz[i])));
+    this.jumps = this.plan.jumps.map((share) => share * this.length);
     for (const s of this.jumps) {
       for (let i = 0; i < count; i++) {
         const d = mod(i * this.ds - s + this.length / 2, this.length) - this.length / 2;
@@ -112,6 +129,7 @@ export class Valley {
       }
     }
     this.ground = new Float32Array(N * N);
+    const { gorge } = this.plan;
     for (let gz = 0; gz < N; gz++) {
       for (let gx = 0; gx < N; gx++) {
         const k = gz * N + gx;
@@ -123,7 +141,15 @@ export class Valley {
           const j = mod(i + Math.sign(along), count);
           const road = lerp(this.py[i], this.py[j], clamp(Math.abs(along) / this.ds, 0, 1));
           y = lerp(road, y, smoothstep(TRAIL_HALF + 4, 34, near[k]));
+          if (gorge) {
+            // Walls of rock on both sides, open at the ends.
+            const share = i / count;
+            const inside = smoothstep(gorge[0], gorge[0] + 0.025, share) * (1 - smoothstep(gorge[1] - 0.025, gorge[1], share));
+            const wall = (15 + 12 * fbm2(x * 0.03 + 9, z * 0.03, 3)) * smoothstep(TRAIL_HALF + 4, TRAIL_HALF + 19, near[k]);
+            y = lerp(y, Math.max(y, road + wall), inside);
+          }
         }
+        if (this.lake) y = lerp(this.lake.y, y, smoothstep(this.lake.r - 6, this.lake.r + 22, this.shore(x, z)));
         this.ground[k] = y;
       }
     }
@@ -238,6 +264,12 @@ export class Valley {
     return { s: mod(at * this.ds + along, this.length), d: (x - this.px[at]) * Math.cos(h) - (z - this.pz[at]) * Math.sin(h), away: Math.sqrt(best) };
   }
 
+  /** Metres to the middle of the lake. */
+  shore(x, z) { return this.lake ? Math.hypot(x - this.lake.x, z - this.lake.z) : Infinity; }
+
+  /** Is there ice under the runners? */
+  icy(x, z) { return this.lake !== null && this.shore(x, z) < this.lake.r - 6; }
+
   addSolid(x, z, r, soft = false) {
     const solid = { x, z, r, soft };
     this.solids.push(solid);
@@ -286,7 +318,7 @@ export class Valley {
       const r = VILLAGE + 20 + Math.sqrt(rng()) * (RIM - 10 - VILLAGE);
       const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
       const size = 1 + rng() ** 2 * 2.6;
-      if (this.nearest(x, z).away < TRAIL_HALF + 6 + size || this.pathAway(x, z) < PATH_HALF + 2.5 + size || !this.free(x, z, size + 3)) continue;
+      if (this.nearest(x, z).away < TRAIL_HALF + 6 + size || this.pathAway(x, z) < PATH_HALF + 2.5 + size || !this.free(x, z, size + 3) || this.shore(x, z) < (this.lake?.r ?? 0) + 6) continue;
       // On a slope a boulder lies as deep as its lower edge, otherwise it would hang in the air there.
       let y = Infinity;
       for (let k = 0; k < 8; k++) y = Math.min(y, this.heightAt(x + Math.sin(k * 0.785) * size * 0.75, z + Math.cos(k * 0.785) * size * 0.75));
@@ -301,7 +333,7 @@ export class Valley {
       const wood = fbm2(x * 0.016 + 3, z * 0.016 + 8, 3);
       const near = this.nearest(x, z).away;
       const [sx, sz] = this.slopeAt(x, z);
-      if (near < TRAIL_HALF + 5 || this.pathAway(x, z) < PATH_HALF + 2.6 || Math.hypot(sx, sz) > 1 || wood < (near < 30 ? 0.36 : 0.47) || !this.free(x, z, 3.4)) continue;
+      if (near < TRAIL_HALF + 5 || this.pathAway(x, z) < PATH_HALF + 2.6 || Math.hypot(sx, sz) > 1 || this.shore(x, z) < (this.lake?.r ?? 0) + 8 || wood < (near < 30 ? 0.36 : 0.47) || !this.free(x, z, 3.4)) continue;
       const pine = rng() < 0.2;
       const scale = 0.6 + rng() * 0.75;
       this.trees.push({ x, z, y: this.heightAt(x, z), scale, turn: rng() * Math.PI * 2, pine, tone: 0.86 + rng() * 0.2 });

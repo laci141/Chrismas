@@ -5,13 +5,17 @@
 A 3D Christmas game for the browser, on PC and phone. The stars have fallen into a snowy valley: bring them home with your reindeer sleigh, then race the other sleighs.
 Plain ES modules and three.js 0.180, no build step. Online rooms run on a small Cloudflare Worker. Sound and music are made in code.
 
+## Valleys
+
+**Star Valley** has a forest and wide bends. **Frozen Lake** crosses slippery ice and a gorge of basalt. Choose one at the top of the menu; every mode works in both.
+
 ## Modes
 
 | Mode | What happens |
 | --- | --- |
 | **Christmas Eve** | Three minutes to bring stars to the village tree. Every star lights a house and a piece of the Milky Way, and gives a better place on the grid and more boost in the race that follows. |
 | **Star hunt** | All twelve stars against the clock, with medals. The stars lie somewhere else every day. |
-| **Knockout race** | Eight sleighs, one lap, five gates. The last one at every gate is out, three reach the finish. `N` shows all gates on the map. Drive close behind another sleigh for its slipstream, then pull out and pass. |
+| **Knockout race** | Eight sleighs, one lap, five gates. The last one at every gate is out, three reach the finish. `N` shows all gates on the map. Drive close behind another sleigh for its slipstream, then pull out and pass. Seven rivals with habits of their own, and one avalanche on the way. |
 | **Race with friends** | The knockout race online: open a room, send the code, up to eight people. Computer drivers take the free places. |
 | **Ghost lap** | One lap against your own best drive. Send the lap to a friend as a link: they race your ghost and can send their lap back. The whole lap is inside the link, nothing is stored on a server. |
 

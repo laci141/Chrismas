@@ -2,7 +2,8 @@
 // places and decides who is out. Sleighs of others are shown a moment late, so that they move smoothly.
 
 import { createRng, lerp, lerpAngle, wrapAngle } from '../core/math.js';
-import { FIELD, GATES, LEVELS, NAMES, Race } from './race.js';
+import { FIELD, GATES, LEVELS, Race } from './race.js';
+import { habitOf, NAMES } from './rivals.js';
 import { PACE, collide, REST } from './sleigh.js';
 
 const LATE = 0.14; // seconds behind the last message
@@ -23,7 +24,7 @@ export class NetRace extends Race {
     const grid = Array.from({ length: FIELD }, (_, i) => i);
     for (let i = FIELD - 1; i > 0; i--) { const k = Math.floor(rng() * (i + 1)); [grid[i], grid[k]] = [grid[k], grid[i]]; }
     const [slow, quick] = LEVELS[level];
-    const traits = grid.map((slot, s) => ({ slot, name: people[s] ?? NAMES[s - 1] ?? 'Aster', human: s < people.length, power: slow + (quick - slow) * rng(), base: (rng() - 0.5) * 9, phase: rng() * 9, temper: 0.93 + rng() * 0.12 }));
+    const traits = grid.map((slot, s) => ({ slot, name: people[s] ?? NAMES[s - 1] ?? 'Aster', human: s < people.length, power: slow + (quick - slow) * rng(), base: (rng() - 0.5) * 9, phase: rng() * 9, temper: 0.93 + rng() * 0.12, careful: rng() < 0.7, habit: s < people.length ? null : habitOf(NAMES[s - 1]) }));
     const seats = [seat, ...grid.keys()].filter((s, i) => i === 0 || s !== seat);
     this.racers.forEach((r, i) => {
       const { slot, power, ...t } = traits[seats[i]];
@@ -61,6 +62,7 @@ export class NetRace extends Race {
       if (force > 3 * PACE && a.id === 0) this.events.push({ type: 'nudge', force });
     }
     this._winds(dt, live.filter((r) => this.#mine(r)));
+    this.avalanche.step(dt, live, live.filter((r) => this.#mine(r)), this.events);
     this._shards(dt, live.filter((r) => this.#mine(r)));
     this._presents(dt, live.filter((r) => this.#mine(r)));
     if (this.host) this.#judge(live);

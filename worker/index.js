@@ -6,6 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so no words
 const PLACES = 8;
 const LEVELS = ['relaxed', 'keen', 'fierce'];
+const VALLEYS = ['star', 'lake'];
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 
 export default {
@@ -40,7 +41,7 @@ export class Room extends DurableObject {
   /** Opens the room under this code, unless somebody already uses it. */
   async claim() {
     if (this.room) return false;
-    await this.#keep({ phase: 'lobby', level: 'keen', next: 1, host: null, seats: [] });
+    await this.#keep({ phase: 'lobby', level: 'keen', valley: 'star', next: 1, host: null, seats: [] });
     await this.ctx.storage.setAlarm(Date.now() + 120_000);
     return true;
   }
@@ -79,8 +80,8 @@ export class Room extends DurableObject {
   }
 
   #tell() {
-    const { phase, level, host, seats } = this.room;
-    this.#send({ t: 'room', phase, level, host, seats, players: this.#players().map(({ id, name, away }) => ({ id, name, away })) });
+    const { phase, level, valley = 'star', host, seats } = this.room; // rooms from before the second valley have none
+    this.#send({ t: 'room', phase, level, valley, host, seats, players: this.#players().map(({ id, name, away }) => ({ id, name, away })) });
   }
 
   /** The host has to be somebody whose page is visible, because hidden pages stand still. */
@@ -117,11 +118,11 @@ export class Room extends DurableObject {
       ws.serializeAttachment({ ...me, away: Boolean(m.away) });
       await this.#chooseHost();
       this.#tell();
-    } else if (m?.t === 'level' && host && LEVELS.includes(m.level)) { await this.#keep({ ...this.room, level: m.level }); this.#tell(); } else if (m?.t === 'start' && host) {
+    } else if (m?.t === 'valley' && host && this.room.phase !== 'race' && VALLEYS.includes(m.valley)) { await this.#keep({ ...this.room, valley: m.valley }); this.#tell(); } else if (m?.t === 'level' && host && LEVELS.includes(m.level)) { await this.#keep({ ...this.room, level: m.level }); this.#tell(); } else if (m?.t === 'start' && host) {
       const seats = this.#players().map((p) => p.id);
       await this.#keep({ ...this.room, phase: 'race', seats });
       this.#tell();
-      this.#send({ t: 'start', seed: crypto.getRandomValues(new Uint32Array(1))[0], level: this.room.level, seats });
+      this.#send({ t: 'start', seed: crypto.getRandomValues(new Uint32Array(1))[0], level: this.room.level, valley: this.room.valley ?? 'star', seats });
     } else if (m?.t === 'lobby' && host) { await this.#keep({ ...this.room, phase: 'lobby', seats: [] }); this.#tell(); }
   }
 

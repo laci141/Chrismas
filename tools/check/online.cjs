@@ -93,9 +93,13 @@ const parts = {
     await a.shot('room-link');
     await Promise.all([b.page.goto(link), c.page.goto(link)]);
     await Promise.all([a, b, c].map((g) => people(g, 3)));
+    // The host chooses the valley, everybody sees it, and the race is driven there.
+    assert.equal(await b.page.locator('#room-valley').isDisabled(), true, 'only the host chooses');
+    await a.page.click('#room-valley');
+    for (const g of [a, b, c]) await g.page.waitForFunction(() => document.getElementById('room-valley').textContent === 'Valley: Frozen Lake' && STARFALL.world.valley.id === 'lake', null, { timeout: 30000 });
     // The network of the third one breaks down in the middle of the race.
     await a.page.click('#room-start');
-    await Promise.all([a, b, c].map((g) => g.page.waitForFunction(() => STARFALL.game.online && STARFALL.game.time > -2, null, { timeout: 40000 })));
+    await Promise.all([a, b, c].map((g) => g.page.waitForFunction(() => STARFALL.game.online && STARFALL.game.valley.id === 'lake' && STARFALL.game.time > -2, null, { timeout: 40000 })));
     await c.page.context().setOffline(true);
     await note(c, 'connection was lost');
     assert.equal(await c.page.inputValue('#room-code'), code);

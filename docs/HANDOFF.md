@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a rövidebb Knockout verseny volt: egy kör, öt kapu; a bazaltsziklák a te képedből, 30%-kal gyorsabb szánok (63 km/h), szélárnyék, kapu-dráma és ugrás-jutalom. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a második völgy (Frozen Lake), a lavina és a karakteres ellenfelek voltak. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
@@ -34,9 +34,8 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 
 **Későbbi ötletek (nincs eldöntve):**
 
-- [ ] Karakteres ellenfelek (Frost több hógolyót dob, Ember jól rajtol), lavina, célfotó
+- [ ] Célfotó szoros befutónál
 - [ ] Csillaggyűjtés közösen, online
-- [ ] Második völgy, másik pályával
 
 **Ha állítani kell valamin:**
 
@@ -47,6 +46,9 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Knockout: körök, kapuk, rajthely | `LAPS`, `GATES`, `GRID` a `src/sim/race.js` fájlban |
 | Szélárnyék ereje és távolsága | `WIND` a `src/sim/sleigh.js`, `DRAFT` a `src/sim/race.js` fájlban |
 | Ugrás-jutalom | `FLIGHT`, `JUMP` a `src/sim/sleigh.js` fájlban |
+| Völgyek: pálya, tó, szurdok, lavina helye | `PLANS` a `src/sim/valley.js` fájlban; a jég csúszóssága `ICE` a `sleigh.js` fájlban |
+| Lavina ideje és ereje | `WARN`, `REST`, `LANE`, `HELD` a `src/sim/avalanche.js` fájlban |
+| Ellenfelek szokásai | `strength` és `lane` a `src/sim/rivals.js` fájlban |
 | Gépi ellenfelek ereje | `LEVELS` a `src/sim/race.js` fájlban |
 | Szán csúcssebessége | `TOP` a `src/sim/sleigh.js` fájlban, minden más követi (`PACE`); utána a `VERSION` emelkedjen a `duel.js` fájlban |
 | Karácsony este ideje | `EVENING` a `src/sim/hunt.js` fájlban |
