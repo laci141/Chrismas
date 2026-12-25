@@ -7,7 +7,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - Chat in short Hungarian. Code, comments, UI text, commits and `CHANGELOG.md` in English; `docs/` in Hungarian.
 - Changes to the look or the rules: first a sample picture and a talk, build after the user agrees.
 - Every commit adds a line to `CHANGELOG.md` under today's date (`## YYYY-MM-DD`) and ends with "🤖 Generated with Claude Code" only: no session link, no trailer, no model name.
-- A push to `main` puts https://starfall-sleigh.laszlokasa6.workers.dev live by itself in about half a minute to two minutes. Ask before each one.
+- Finished work goes into a pull request against `main`, never straight to `main`. The user looks at it and merges it ("Squash and merge"). That puts https://starfall-sleigh.laszlokasa6.workers.dev live by itself in about half a minute to two minutes; check the live address afterwards and start the next branch from the new `main`.
 - The repository is public: no private data. `.claude/` and `PROMPT.md` stay out of commits.
 - Glass panels on phone and desktop, and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
 - No flashing light: use `rhythm()` (`src/render/rhythm.js`). Single flashes may only fade.

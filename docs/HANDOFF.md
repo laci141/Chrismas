@@ -1,10 +1,10 @@
-# Starfall Sleigh: átadás (2026-12-24, Europe/Bucharest)
+# Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
 **Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a telefonos javítás volt: kormány, `Gas` gomb, elfordítás, FPS-kijelző, fele sebesség, új helyek a térkép körül. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |
-| Játék | https://starfall-sleigh.laszlokasa6.workers.dev (minden `main` push után magától frissül, kb. 0,5–2 perc) |
+| Játék | https://starfall-sleigh.laszlokasa6.workers.dev (a pull request összevonása után magától frissül, kb. 0,5–2 perc) |
 | Repó (nyilvános) | https://github.com/laci141/Chrismas, éles ág: `main` |
 | Szerver | Cloudflare Worker `starfall-sleigh`; a szobák Durable Objectben futnak (`worker/index.js`) |
 | claude.ai oldal | Régi változat, nem frissítjük. A fenti cím az érvényes. |
@@ -24,16 +24,17 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 
 **Csak te tudod ellenőrizni:**
 
-- [ ] FPS a saját telefonodon: a menüben `FPS: on`. A felhőben nincs videokártya, ott csak a rajzolás munkája mérhető.
+- [x] FPS a saját telefonodon: 2026-12-24-én jónak találtad. Újra mérhető a menüben: `FPS: on`.
 - [ ] Hangok: csengők, zene, az ajándék pukkanása. Itt nem lehet hangot hallani.
 - [ ] Természetes-e az új vágta játék közben (a mozgóképes mintán jobbnak láttad).
 - [ ] Túl nehéz-e megtalálni az arany ajándékot, és nem túl erős-e a hógolyó.
 - [ ] Igazi online verseny két külön otthonból. Eddig két böngészővel ment, ugyanazon a gépen.
-- [ ] Szellemfutam-link valódi csevegőappban: átmegy-e a teljes, kb. 1200 karakteres link.
+- [ ] Szellemfutam-link valódi csevegőappban: átmegy-e a teljes, kb. 1500 karakteres link.
 - [ ] iPhone, Safari és Firefox. Eddig csak Chromiumban és telefonméretű ablakban néztük.
 
 **Későbbi ötletek (nincs eldöntve):**
 
+- [ ] Rövidebb Knockout verseny: fele sebességgel kb. 4:45, egy körrel nagyjából a fele lenne
 - [ ] Csillaggyűjtés közösen, online
 - [ ] Második völgy, másik pályával
 
@@ -53,7 +54,7 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | Mit ad fel a `Low`, ha még mindig lassú | `LOW` a `src/render/world.js` fájlban |
 | Ösvények helye | `LOOPS` és `CUTS` a `src/sim/valley.js` fájlban |
 
-## 2. A mai kész munkák (2026-12-24)
+## 2. Kész munkák (2026-12-24)
 
 | Commit | Mi készült el |
 | --- | --- |
@@ -65,13 +66,18 @@ Olvasd el a CLAUDE.md és a docs/HANDOFF.md fájlt, aztán folytassuk a Starfall
 | `aa71a10` | Az online próba az élő címet is tudja vizsgálni |
 | `236df49` | Robbanó ajándékok, hógolyó, vízszintes Tejút, lassú fények |
 | `21c513c` | 14 ösvény, 4 rövidítés, vezető fények, új térkép, napi feladatok, új vágta |
-| „Add ghost lap challenges…” | Szellemfutam küldése linkkel, visszavágó, erősebb kék szellem |
+| `d789b29` | Szellemfutam küldése linkkel, visszavágó, erősebb kék szellem |
+| `3074dbb` | Telefonos kormány, fektetett nézet, kevesebb rajzolás `Low` mellett, FPS-kijelző |
+| `0f0e270` | `Gas` gomb: a szán csak nyomva megy, elengedve megáll |
+| `c58c9b5` | Fele sebesség; a következő pont a térkép felett, a sebesség alatta |
 
 ## 3. Fontos tanulságok
 
 - **Előbb mintakép, aztán kód.** A térkép csak a harmadik mintára lett jó. Mintán javítani sokkal gyorsabb, mint kész kódon.
 - **Szín mellé minta is kell.** A világoskék és a világoszöld összefolyt. Most eltérő szín, vastagság és szaggatás különbözteti meg az utakat, és a térképen csak a csillag sárga.
 - **Méréssel ellenőrizd a panaszt.** „A fények a pályán kívül vannak”: a csillagok 85%-a tényleg az úton kívül volt, átlagosan 60 méterre. Ezért lettek ösvények.
+- **A sebesség nem FPS.** A lassabb szántól nem lesz több képkocka, csak könnyebb irányítani. Az FPS-t a kevesebb rajzolás növeli.
+- **Telefonon valódi méretben próbálj.** A böngészősáv miatt fektetve csak kb. 300 képpont magas a kép, és a hüvelykujj lecsúszik a gombról.
 - **2K kép elég.** Négynézetes képnél (oldal, felül, elöl, hátul) sima magenta háttér és kitöltött lap kell. A 4K nem ad többet.
 - **Átszínezhető részt szürkén kérj.** A vezető kabátja ezért vehet fel nyolc színt.
 - **Villogás:** legfeljebb 3 villanás másodpercenként a szabály (WCAG 2.3.1), a 3–30 közötti a veszélyes. Nálunk semmi nem villog: 1,5 mp felfénylés, 6 mp fény, 1,5 mp halványulás, 2 mp pihenő.
