@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25
+
+### Changed
+
+- Finished work now goes through pull requests; `CLAUDE.md` and `docs/HANDOFF.md` say so and list the work of the day before.
+
 ## 2026-12-24
 
 ### Added
