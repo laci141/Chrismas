@@ -1,6 +1,6 @@
 # Starfall Sleigh: átadás (2026-12-25, Europe/Bucharest)
 
-**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a rövidebb Knockout verseny volt: egy kör, öt kapu; és a bazaltsziklák a te képedből. **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
+**Hol tartunk:** a játék kész, játszható és élesben fut. Félbehagyott munka nincs. Az utolsó munka a rövidebb Knockout verseny volt: egy kör, öt kapu; a bazaltsziklák a te képedből, és 30%-kal gyorsabb szánok (63 km/h). **A következő munkát te választod, az ötletek az 1. rész végén vannak.**
 
 | Mi | Hol |
 | --- | --- |

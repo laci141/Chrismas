@@ -19,6 +19,7 @@
 
 ### Changed
 
+- Everybody drives 30 % faster: 63 km/h, 87 with boost. A knockout race takes about 1:50. Best laps and challenge links from before no longer count.
 - Cliffs and boulders are made of basalt columns with snow on the ledges (`raw/basalt.jpg`, `tools/make-rock.py`), and more of the rock can be seen.
 - The knockout race has one lap with five gates instead of two laps, about 2:20 instead of 4:30, also online. The player starts from the fifth place, which keeps it as hard as before.
 - The large map shows the start and all gates of a race, and the panel counts gates instead of laps.

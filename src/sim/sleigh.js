@@ -4,7 +4,7 @@
 import { approach, clamp, saturate, wrapAngle } from '../core/math.js';
 import { RIM, TRAIL_HALF } from './valley.js';
 
-export const TOP = 13.5; // m/s
+export const TOP = 17.5; // m/s
 /** The rules were tuned at 27 m/s. Everything that depends on speed is multiplied by this, so TOP is the only number to change. */
 export const PACE = TOP / 27;
 const BRAKE = 24 * PACE;
