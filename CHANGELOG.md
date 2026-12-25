@@ -2,6 +2,20 @@
 
 ## 2026-12-25
 
+### Added
+
+- `docs/TESZTJELENTES.md`: the test plan with real results. `tools/check/plan.cjs`, `online.cjs room` and `engines.py` (Firefox and WebKit) repeat it.
+- A "Try again" button while loading, and a tab icon.
+- After a lost connection the code of the room is filled in, so that one press leads back.
+
+### Fixed
+
+- The game stayed on the loading screen for ever when the letters, the 3D library or a picture did not arrive. Lost files are fetched again, the letters are not waited for, and the screen says what is wrong.
+- On phones 320 to 390 pixels wide the panels covered each other, and the top of the menu could not be reached.
+- In windows about 900 to 1024 pixels wide the tasks covered the list of keys.
+- The invitation link could not be copied by hand when the browser forbids the clipboard; phones now open their share menu.
+- A phone without network noticed it only after minutes in an online race.
+
 ### Changed
 
 - Finished work now goes through pull requests; `CLAUDE.md` and `docs/HANDOFF.md` say so and list the work of the day before.

@@ -405,11 +405,18 @@ function act(name) {
   else if (name === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 }
 
+/** The letters are worth a short wait, not more: signs and maps are painted with them once. */
+function letters() {
+  const link = $('fonts');
+  const there = link.media === 'all' ? Promise.resolve() : new Promise((ok) => link.addEventListener('load', ok, { once: true }));
+  return Promise.race([there.then(() => document.fonts.load('700 58px "Grenze Gotisch"')), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {});
+}
+
 async function boot() {
   let pictures;
   try {
-    const assets = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; });
-    await document.fonts?.load('700 58px "Grenze Gotisch"').catch(() => {});
+    const assets = await loadAssets((share) => { $('bar').style.transform = `scaleX(${share * 0.9})`; loading.step(); });
+    await letters();
     const valley = new Valley();
     network = new Network(valley);
     world = new World($('view'), valley, assets);
@@ -417,9 +424,11 @@ async function boot() {
     hud = new Hud(valley);
   } catch (error) {
     console.error(error);
-    $('load-text').textContent = 'The game could not start. It needs a browser with WebGL 2; reloading the page often helps.';
+    loading.fault(error.network ? 'Some files of the game did not arrive. Please check your connection and try again.'
+      : 'The game could not start. It needs a browser with WebGL 2 and a graphics card that is switched on; trying again often helps.');
     return;
   }
+  loading.done();
   applyQuality();
   world.warm(pictures);
   input = new Input($('touch'), act, () => screen === 'play');
@@ -446,6 +455,7 @@ async function boot() {
     };
   }
   lobby = new Lobby({
+    touch: () => input.touch,
     levels: LEVELS, name: () => settings.name, saveName: (name) => { settings.name = name; save('settings', settings); },
     onStart: startOnline,
     onMessage: (m) => { if (mode === 'net') game.hear(m, seats); },

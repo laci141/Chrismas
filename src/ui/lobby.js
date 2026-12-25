@@ -3,11 +3,11 @@
 import { createRoom, Link, roomsAvailable } from '../net/room.js';
 
 const $ = (id) => document.getElementById(id);
-const WHY = { missing: 'There is no room with this code.', full: 'This room is full.', lost: 'The connection was lost.' };
+const WHY = { missing: 'There is no room with this code.', full: 'This room is full.', lost: 'The connection was lost. Press Join to go back to your room.' };
 export const SEAT_COLORS = ['#ff5562', '#4fc07d', '#6f9bff', '#e6eaf2', '#f0a050', '#b083e8', '#f0d36a', '#4fc9d2'];
 
 export class Lobby {
-  /** @param hooks levels, name (get), saveName, onStart(message, lobby), onMessage, onRoom, onLost */
+  /** @param hooks touch (get), levels, name (get), saveName, onStart(message, lobby), onMessage, onRoom, onLost */
   constructor(hooks) {
     this.hooks = hooks;
     this.room = null;
@@ -19,8 +19,19 @@ export class Lobby {
     $('room-level').onclick = () => { const names = Object.keys(hooks.levels); this.link?.send({ t: 'level', level: names[(names.indexOf(this.room.level) + 1) % names.length] }); };
     $('room-copy').onclick = async () => {
       const url = `${location.origin}${location.pathname}?room=${this.link.code}`;
-      try { await navigator.clipboard.writeText(url); $('room-copy').textContent = 'Link copied'; } catch { $('room-copy').textContent = url; }
+      if (hooks.touch() && navigator.share) {
+        try { await navigator.share({ title: 'Starfall Sleigh', text: `${this.name} invites you to a sleigh race!`, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(url); $('room-copy').textContent = 'Link copied'; } catch {
+        // Some browsers forbid the clipboard: then the link stands there to be copied by hand.
+        $('room-link').hidden = false;
+        $('room-link').value = url;
+        $('room-link').select();
+        $('room-copy').textContent = 'Copy the link below';
+      }
     };
+    $('room-link').onfocus = () => $('room-link').select();
+    addEventListener('offline', () => this.link?.lose());
   }
 
   get name() { return $('player-name').value.trim().slice(0, 12) || 'Player'; }
@@ -67,7 +78,9 @@ export class Lobby {
 
   #hear(m) {
     if (m.t === 'room') { this.room = m; this.#busy(false); this.#paint(); this.hooks.onRoom(m); } else if (m.t === 'start') this.hooks.onStart(m);
-    else if (m.t === 'closed') { this.link = this.room = null; this.#busy(false); this.#paint(); this.#say(WHY[m.why]); this.hooks.onLost(); } else this.hooks.onMessage(m);
+    else if (m.t === 'closed') {
+      if (m.why === 'lost') $('room-code').value = this.link.code;
+      this.link = this.room = null; this.#busy(false); this.#paint(); this.#say(WHY[m.why]); this.hooks.onLost(); } else this.hooks.onMessage(m);
   }
 
   #busy(on) { for (const id of ['room-create', 'room-join']) $(id).disabled = on; }
@@ -78,7 +91,7 @@ export class Lobby {
     const { room } = this;
     $('room-door').hidden = Boolean(room);
     $('room-inside').hidden = !room;
-    if (!room) return;
+    if (!room) { $('room-link').hidden = true; $('room-copy').textContent = 'Send invitation link'; return; }
     $('room-letters').textContent = this.link.code;
     $('room-players').replaceChildren(...room.players.map((p, i) => {
       const li = document.createElement('li');

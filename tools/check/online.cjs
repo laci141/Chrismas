@@ -1,6 +1,7 @@
-// Rooms with the real server code. Usage: node tools/check/online.cjs <server|race> [out folder] [address]
+// Rooms with the real server code. Usage: node tools/check/online.cjs <server|room|race> [out folder] [address]
 //   Without an address a local server is started; with one the live game is tested.
 //   server  bare connections: codes, full rooms, rights of the host, broken messages, a host who leaves
+//   room    a wrong code, a forbidden clipboard, a third player, a lost connection and the way back
 //   race    two browsers in one room; then the host closes the page
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -10,7 +11,7 @@ const { join } = require('node:path');
 const { open } = require('./lib.cjs');
 
 const [part = 'server', out, live] = process.argv.slice(2);
-const port = part === 'server' ? 8791 : 8792;
+const port = { server: 8791, race: 8792, room: 8793 }[part];
 const home = live ?? `http://127.0.0.1:${port}/`;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const until = async (what, test, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await test(); if (v) return v; if (Date.now() > end) throw new Error(`waited in vain: ${what}`); await pause(100); } };
@@ -67,6 +68,45 @@ const parts = {
     assert.equal((await all[4].wait('room', (m) => m.players.length === 7)).host, start.seats[2]);
     for (const p of all) p.ws.close();
     return [];
+  },
+  async room() {
+    const [a, b, c] = await Promise.all(['Anna', 'Ben', 'Cleo'].map((name) => open({ size: '390x700', url: home, out, settings: { name } })));
+    const note = (g, words) => g.page.waitForFunction((w) => document.getElementById('room-note').textContent.includes(w), words, { timeout: 15000 });
+    const people = (g, n) => g.page.waitForFunction((k) => STARFALL.lobby.room?.players.length === k, n, { timeout: 15000 });
+    await b.page.click('#play-friends');
+    await b.page.fill('#room-code', 'QQQQ');
+    await b.page.click('#room-join:not([disabled])');
+    await note(b, 'no room with this code');
+    await b.page.fill('#room-code', 'Q1');
+    await b.page.click('#room-join:not([disabled])');
+    await note(b, 'four letters');
+    await a.page.click('#play-friends');
+    await a.page.click('#room-create:not([disabled])');
+    await people(a, 1);
+    const code = await a.page.textContent('#room-letters');
+    await a.page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('forbidden')); });
+    await a.page.click('#room-copy');
+    await a.page.waitForFunction(() => !document.getElementById('room-link').hidden);
+    const link = await a.page.inputValue('#room-link');
+    assert.equal(link, `${home}?room=${code}`);
+    assert.equal(await a.page.evaluate(() => getSelection().toString() || document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)), link, 'the link is marked for copying');
+    await a.shot('room-link');
+    await Promise.all([b.page.goto(link), c.page.goto(link)]);
+    await Promise.all([a, b, c].map((g) => people(g, 3)));
+    // The network of the third one breaks down in the middle of the race.
+    await a.page.click('#room-start');
+    await Promise.all([a, b, c].map((g) => g.page.waitForFunction(() => STARFALL.game.online && STARFALL.game.time > -2, null, { timeout: 40000 })));
+    await c.page.context().setOffline(true);
+    await note(c, 'connection was lost');
+    assert.equal(await c.page.inputValue('#room-code'), code);
+    await c.shot('room-lost');
+    await c.page.context().setOffline(false);
+    await people(a, 2);
+    assert.equal(await a.page.evaluate(() => STARFALL.game.racers.find((r) => r.name === 'Cleo').human), false, 'a computer driver goes on');
+    await c.page.click('#room-join:not([disabled])');
+    await Promise.all([a, c].map((g) => people(g, 3)));
+    await c.page.waitForFunction(() => document.getElementById('room-hint').textContent.includes('next one'));
+    return (await Promise.all([a, b, c].map((g) => g.close()))).flat();
   },
   async race() {
     const [a, b] = await Promise.all([0, 1].map((i) => open({ size: '640x360', url: home, out, settings: { name: ['Anna', 'Ben'][i] } })));

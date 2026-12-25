@@ -20,6 +20,7 @@ export class Link {
   /** @param on called with every message; `{ t: 'closed', why }` is the last one */
   constructor(code, name, on) {
     this.code = code;
+    this.on = on;
     this.id = null;
     const url = new URL(`api/rooms/${code}`, location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -36,6 +37,9 @@ export class Link {
   }
 
   send = (m) => { if (this.socket.readyState === 1) this.socket.send(JSON.stringify(m)); };
+
+  /** The network is gone. The browser itself may need minutes to notice. */
+  lose() { if (this.closed) return; this.close(); this.on({ t: 'closed', why: 'lost' }); }
 
   close() { this.closed = true; this.socket.close(); }
 }
