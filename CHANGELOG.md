@@ -12,12 +12,16 @@
 - Slipstream: 4 to 20 m behind another sleigh everybody gets up to 12 % faster and keeps the swing for a moment, with streaks of air and a blue speed panel. Also online.
 - Drama at the gates: the last one hears a drum roll, sees a red edge that rises slowly, and reads whom to pass; "Safe!" when it worked.
 - A clean landing after a jump gives 20 % boost.
+- Checks for letting go of the gas and being hit from behind: `tests/release.test.mjs` and `tools/check/freeze.cjs`.
 - `docs/TESZTJELENTES.md`: the test plan with real results. `tools/check/plan.cjs`, `online.cjs room` and `engines.py` (Firefox and WebKit) repeat it.
 - A "Try again" button while loading, and a tab icon.
 - After a lost connection the code of the room is filled in, so that one press leads back.
 
 ### Fixed
 
+- After a photo finish the result stayed on the screen, over the menu and the next race, on lying phones and in low windows.
+- The picture stood still for up to a second or more in the middle of a race when the graphics became lighter: more than twenty programs of the graphics card were built again. Now none are; "Auto" goes over to "Low" only at the start of the next game.
+- A sleigh pushed off the trail could end with its nose against a tree and not move again. With gas alone it now turns to the free side.
 - The landscape was gone for one frame when the graphics became lighter on a slow phone, or when the phone was turned.
 - An old note no longer shows up again when the next race starts.
 - On phones the panel above the map did not turn red for the last one.
@@ -30,6 +34,7 @@
 
 ### Changed
 
+- Computer drivers go around a sleigh that is much slower or stands, instead of running into it from behind.
 - Rivals are a little stronger on Fierce, so that the slipstream does not make it easier.
 - Everybody drives 30 % faster: 63 km/h, 87 with boost. A knockout race takes about 1:50. Best laps and challenge links from before no longer count.
 - Cliffs and boulders are made of basalt columns with snow on the ledges (`raw/basalt.jpg`, `tools/make-rock.py`), and more of the rock can be seen.

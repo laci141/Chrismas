@@ -61,6 +61,10 @@ const { open } = require('./lib.cjs');
   assert.ok(photo.wide === 640 && photo.line > 40 && photo.line < 97 && /^[+−]0\.[0-2]\d s$/.test(photo.time) && /Holly/.test(photo.text));
   assert.ok(await page.evaluate(() => document.getElementById('next').getBoundingClientRect().bottom <= innerHeight), 'the button is in sight without scrolling');
   await g.shot('thrill-photo');
+  // "Race again": the result has to go, nothing may lie over the new race.
+  await page.click('#next');
+  await page.waitForFunction(() => STARFALL.screen === 'play');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('done')).display), 'none', 'the result stays over the next race');
 
   await page.evaluate(() => {
     STARFALL.start('ghost');

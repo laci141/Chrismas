@@ -11,6 +11,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - The repository is public: no private data. `.claude/` and `PROMPT.md` stay out of commits.
 - Glass panels on phone and desktop, and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
 - A new size empties the canvas: draw again at once (`World.again()`), otherwise it flashes.
+- Nothing may build programs for the graphics card during a game: the picture stands still. So no `setQuality()`, `castShadow` or number of lights then; `World.warm()` builds all of them before. `freeze.cjs` counts them.
 - No flashing light: use `rhythm()` (`src/render/rhythm.js`). Single flashes may only fade.
 
 ## Rules of the engine
@@ -39,5 +40,5 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 
 ## Tests
 
-- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `thrill.cjs`, `mobile.cjs`, `plan.cjs pc`, `phone`, `sizes`, `loading`, and `online.cjs server`, `room`, `stars`, `race`. `engines.py` runs the game in Firefox and WebKit. Results by point: `docs/TESZTJELENTES.md`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `valleys.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
+- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `thrill.cjs`, `mobile.cjs`, `freeze.cjs <folder> low`, `auto`, `plan.cjs pc`, `phone`, `sizes`, `loading`, and `online.cjs server`, `room`, `stars`, `race`. `engines.py` runs the game in Firefox and WebKit. Results by point: `docs/TESZTJELENTES.md`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `valleys.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
 - There is no graphics card in the cloud: frame times measured there say nothing.

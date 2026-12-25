@@ -14,8 +14,10 @@ import { Fleet } from './sleighs.js';
 import { plantTrees } from './trees.js';
 import { glowSprite, Village } from './village.js';
 
-// What graphics "Low" gives up when frames still take too long: share of the pixels, shadows.
+// What is given up when frames take too long: share of the pixels, shadows. None of it builds new programs for the
+// graphics card: that would stop the picture for a second or more in the middle of a race.
 const LOW = [[1, true], [0.8, true], [0.65, true], [0.65, false], [0.5, false]];
+const HIGH = [[1, true], [0.82, true], [0.67, true], [0.55, true], [0.55, false]];
 
 const COLORS = ['#b8202c', '#2f7d4f', '#3a63b5', '#c9ced8', '#c4762a', '#6b3fa0', '#d3b04a', '#2b8b93'];
 
@@ -95,7 +97,7 @@ export class World {
     this.tracks.clear();
     for (const part of [land.ground, ...land.fields]) part.setLow(this.quality === 'low');
     this.trailLights.uniforms.uTall.value = this.renderer.domElement.height * 0.87;
-    this.renderer.compile(this.scene, this.camera);
+    this.warm();
   }
 
   /** Online everybody has the colour of their seat; alone the player drives the chosen colour. */
@@ -125,7 +127,7 @@ export class World {
 
   /** One step to a lighter picture; false when there is none. */
   slower() {
-    if (this.quality === 'high' ? this.ratio < 0.8 : this.step >= LOW.length - 1) return false;
+    if (this.step >= LOW.length - 1) return false;
     this.step++;
     this.#apply();
     return true;
@@ -136,16 +138,40 @@ export class World {
 
   #apply() {
     const own = globalThis.devicePixelRatio || 1;
-    const [share, shadow] = this.quality === 'low' ? LOW[this.step] : [0.82 ** this.step, true];
-    this.ratio = this.quality === 'low' ? Math.min(own, 1) * share : Math.max(0.75, Math.min(own, 1.6) * share);
-    this.sun.castShadow = shadow;
+    const [share, shadow] = (this.quality === 'low' ? LOW : HIGH)[this.step];
+    this.ratio = this.quality === 'low' ? Math.min(own, 1) * share : Math.min(own, 1.6) * share;
+    this.#shade(shadow);
     this.resize();
   }
 
+  /** Without shadows the shadow picture is emptied once and then left alone. Switching the light itself would rebuild every program. */
+  #shade(on) {
+    const { camera } = this.sun.shadow;
+    Object.assign(camera, on ? { near: 10, far: 260 } : { near: 9000, far: 9001 });
+    camera.updateProjectionMatrix();
+    this.renderer.shadowMap.autoUpdate = on;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** The scene to the screen, in the way of the chosen quality. */
+  #show(dt) {
+    if (this.quality === 'low') {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      this.pipeline.grade.uniforms.uBlur.value = this.blur;
+      this.pipeline.render(dt);
+    }
+  }
+
   /** Pictures go to the graphics card and programs are built while the loading screen still stands. */
-  warm(pictures) {
-    for (const p of Object.values(pictures)) this.renderer.initTexture(p);
-    this.renderer.compile(this.scene, this.camera);
+  warm() {
+    for (const p of Object.values(this.pictures)) this.renderer.initTexture(p);
+    // One picture with everything in it, also what is hidden now: programs are only complete once they were used.
+    const hidden = [];
+    this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    this.#show(0);
+    for (const o of hidden) o.visible = false;
   }
 
   resize() {
@@ -227,13 +253,7 @@ export class World {
 
     const tall = this.renderer.domElement.height;
     for (const u of [this.slide.uniforms, this.guide.uniforms, this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
-    if (this.quality === 'low') {
-      this.renderer.setRenderTarget(null);
-      this.renderer.render(this.scene, this.camera);
-    } else {
-      this.pipeline.grade.uniforms.uBlur.value = this.blur;
-      this.pipeline.render(dt);
-    }
+    this.#show(dt);
   }
 
   /** Chooses the trees, rocks and poles in view, whenever the camera has moved or turned a little. */
@@ -274,8 +294,10 @@ export class World {
     for (const o of away) o.visible = false;
     this.seen = null;
     this.#cull();
-    renderer.setRenderTarget(null);
-    renderer.render(this.scene, camera);
+    const { blur } = this;
+    this.blur = 0;
+    this.#show(0);
+    this.blur = blur;
     const picture = document.createElement('canvas');
     [picture.width, picture.height] = [640, 360];
     const k = renderer.domElement.width / w;

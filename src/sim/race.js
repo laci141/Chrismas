@@ -18,7 +18,7 @@ const GRID = 4; // place at the start, counted from 0; from the back the short r
 /** What the stars brought home on Christmas Eve are worth at the start of the race. */
 export const headStart = (home) => ({ slot: Math.max(0, FIELD - 1 - Math.floor((home * (FIELD - 1)) / 10)), tank: Math.min(1, 0.2 + home * 0.08) });
 export const RATE = 0.125; // seconds between two ghost samples
-export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.89, 0.96], fierce: [0.97, 1.05] };
+export const LEVELS = { relaxed: [0.80, 0.90], keen: [0.89, 0.96], fierce: [0.97, 1.045] };
 
 export class Race {
   constructor(valley, { solo = false, level = 'keen', ghost = null, tank = 0.4, slot = GRID, seed = 7 } = {}) {
@@ -114,15 +114,27 @@ export class Race {
 
   _rival(r, me) {
     const usual = clamp(r.base + Math.sin(r.dist * 0.013 + r.phase) * 2.4, -5.5, 5.5);
-    if (r.habit && (r.look = (r.look ?? 0) + 1) % 12 === 1) r.wish = habitLane(r, this); // ten times a second is enough
-    const lane = (r.careful ? this.avalanche?.advice(r.dist) : null) ?? r.wish ?? usual;
-    r.lane += (lane - r.lane) * 0.01;
+    r.look = (r.look ?? 0) + 1;
+    if (r.habit && r.look % 12 === 1) r.wish = habitLane(r, this); // ten times a second is enough
+    const lane = (r.careful ? this.avalanche?.advice(r.dist) : null) ?? this._around(r) ?? r.wish ?? usual;
+    r.lane += (lane - r.lane) * (r.pass ? 0.03 : 0.01);
     if (r.habit === 'jumps' && r.sleigh.clean) r.sleigh.push = Math.max(r.sleigh.push, 1.1);
     // A little help for those behind the player, a little less haste for those far in front.
     const gap = clamp((me.dist - r.dist) / (260 * PACE), -0.055, 0.045);
     r.base0 ??= r.sleigh.power;
     r.sleigh.power = r.base0 + (r.id ? gap : 0) + strength(r, this);
     return followTrail(r.sleigh, mod(r.dist, this.valley.length), r.lane, r.temper);
+  }
+
+  /** Lane beside a much slower sleigh in front, so that nobody drives into one that stands. */
+  _around(r) {
+    if (r.look % 6 === 0) {
+      const v = r.sleigh.speed;
+      const o = this.racers.find((q) => q !== r && !q.out && q.dist > r.dist && q.dist - r.dist < 7 + v * 1.3 && v - q.sleigh.speed > 5 * PACE);
+      const { d } = o ? this.valley.nearest(o.sleigh.x, o.sleigh.z, mod(o.dist, this.valley.length)) : { d: 0 };
+      r.pass = !o || Math.abs(d - r.lane) > 4.5 ? null : clamp(d + (d > r.lane || d > 2.5 ? -4.6 : 4.6), -6, 6);
+    }
+    return r.pass ?? null;
   }
 
   _follow(r, dt) {

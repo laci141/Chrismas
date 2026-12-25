@@ -26,7 +26,7 @@ export class Sleigh {
   }
 
   place(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, slow: 0, peace: 0, draft: 0, clean: false });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, slip: 0, charge: 0, push: 0, tank: 0.4, air: 0, boosting: false, drifting: false, hit: 0, slow: 0, peace: 0, draft: 0, clean: false, wall: 0 });
     this.y = this.valley.heightAt(x, z);
     this.away = this.valley.offTrail(x, z);
     this.seen = 0;
@@ -86,7 +86,10 @@ export class Sleigh {
       // The animals can also turn on the spot, so nobody stays stuck with the nose against a tree.
       const agile = Math.max(0.42, saturate(Math.abs(ahead) / (5 * PACE))) * (1 - 0.3 * saturate(ahead / (36 * PACE))) * TURN;
       this.h = wrapAngle(this.h + this.steer * agile * (this.drifting ? 2.35 : 1.62) * (ahead < -0.5 ? -1 : 1) * dt);
+      // With the nose against a tree the animals look for the free side by themselves, as nobody can see what holds them.
+      if (this.wall && input.gas && Math.abs(input.steer) < 0.1 && Math.abs(ahead) < 2.5 * PACE) this.h = wrapAngle(this.h + this.wall * 1.7 * dt);
     } else this.h = wrapAngle(this.h + this.steer * 0.7 * dt);
+    this.wall = 0;
 
     this.vx = ahead * sin + left * cos;
     this.vz = ahead * cos - left * sin;
@@ -124,6 +127,7 @@ export class Sleigh {
     const knock = (nx, nz, deep) => {
       this.x += nx * deep;
       this.z += nz * deep;
+      this.wall = nx * Math.cos(this.h) - nz * Math.sin(this.h) < 0 ? -1 : 1;
       const into = this.vx * nx + this.vz * nz;
       if (into >= 0) return;
       this.vx -= nx * into * 1.35;
