@@ -236,7 +236,18 @@ export class Race {
     this.done = true;
     const me = this.racers[0];
     const better = this.kind === 'ghost' && (!this.ghost || this.time < this.ghost.time);
-    this.events.push({ type: 'finish', place, time: this.time, reached: me.time !== null, better });
+    this.events.push({ type: 'finish', place, time: this.time, reached: me.time !== null, better, close: me.time !== null && this.kind === 'race' ? this.#closest(me) : null });
+  }
+
+  /** The racer nearest to the player at the finish; `gap` in seconds, positive when the player was ahead. */
+  #closest(me) {
+    let best = null;
+    for (const r of this.racers) {
+      if (r === me || r.out) continue;
+      const gap = r.time !== null ? r.time - me.time : (me.dist - r.dist) / Math.max(4, r.sleigh.speed);
+      if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { name: r.name, id: r.id, gap };
+    }
+    return best;
   }
 
   auto() { return followTrail(this.player, mod(this.racers[0].dist, this.valley.length), this.avalanche?.advice(this.racers[0].dist) ?? 0, 1.05); }

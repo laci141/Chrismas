@@ -96,6 +96,11 @@ try:
       game.player.place(p.x, p.z, p.h); game.racers[0].dist = s; world.snap(game.player);''')
     time.sleep(4)
     browser.save_screenshot(str(out / f'{name}-lake.png'))
+    js('''STARFALL.start("race"); const { game } = STARFALL; game.time = 60; game.cut = 6; const v = STARFALL.world.valley;
+      game.racers.forEach((r, i) => { r.out = i > 2; const s = game.goal - [12, 13.5, 40][Math.min(i, 2)]; const p = v.trail(s, [-2, 2.4, 4][Math.min(i, 2)]);
+        r.sleigh.place(p.x, p.z, p.h); Object.assign(r.sleigh, { vx: Math.sin(p.h) * 17, vz: Math.cos(p.h) * 17 }); r.dist = s; });''')
+    point('the photo of the finish', until('STARFALL.screen === "done" && document.querySelector("#photo img").naturalWidth === 640 && !document.getElementById("photo").hidden', 40))
+    browser.save_screenshot(str(out / f'{name}-photo.png'))
     js('STARFALL.auto = false; STARFALL.toMenu(); document.querySelector("[data-valley=star]").click()')
     browser.find_element(By.CSS_SELECTOR, '[data-start=race]').click()
     keys().key_down('w').perform()

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Photo finish: when the player and the nearest sleigh are less than 0.3 s apart, the result shows a picture of the finish from the side, with the line and the gap.
+- Stars together, online for up to eight: three minutes, one sky. All gather the same stars, a full sky brings twelve new ones, everybody's share is counted, and the best is kept for each valley. The host chooses between this and the race.
 - A second valley, Frozen Lake: 2.4 km with a slippery lake that mirrors the northern lights, and a gorge of basalt. Every mode works in both; best laps are kept for each. Online the host chooses, challenge links remember it.
 - Once in a race an avalanche comes down from the left. It rumbles for three seconds first; whoever is caught is slowed and pushed aside, a lane on the right stays free.
 - Rivals with habits: Holly slipstreams, Juniper is quick in bends, Frost throws snowballs, Ember starts fast, Clove blocks, Birch is strong at the end, Aster gains from jumps. The two nearest in front carry their names.

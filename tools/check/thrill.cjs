@@ -47,6 +47,21 @@ const { open } = require('./lib.cjs');
   await g.shot('thrill-safe');
   await until('the edge is gone', () => getComputedStyle(document.getElementById('edge')).opacity < 0.05);
 
+  // Two sleighs reach the finish almost together: a picture from the side, with the line at the nose of the player.
+  await page.evaluate(() => { STARFALL.start('race'); });
+  await page.evaluate(() => {
+    const { game, world } = STARFALL;
+    game.racers.forEach((r, i) => { r.out = i > 2; const s = game.goal - [12, 9.5, 40][Math.min(i, 2)]; const p = world.valley.trail(s, [-2, 2.4, 4][Math.min(i, 2)]); r.sleigh.place(p.x, p.z, p.h); Object.assign(r.sleigh, { vx: Math.sin(p.h) * 17, vz: Math.cos(p.h) * 17 }); r.dist = s; });
+    Object.assign(game, { cut: 6, time: 60 });
+    world.snap(game.player);
+  });
+  await until('the photo of the finish', () => STARFALL.screen === 'done' && !document.getElementById('photo').hidden);
+  const photo = await page.evaluate(() => { const [img, mark, , time] = document.getElementById('photo').children; return { wide: img.naturalWidth, line: parseFloat(mark.style.left), time: time.textContent, text: document.getElementById('result-text').textContent }; });
+  console.log('photo:', JSON.stringify(photo));
+  assert.ok(photo.wide === 640 && photo.line > 40 && photo.line < 97 && /^[+−]0\.[0-2]\d s$/.test(photo.time) && /Holly/.test(photo.text));
+  assert.ok(await page.evaluate(() => document.getElementById('next').getBoundingClientRect().bottom <= innerHeight), 'the button is in sight without scrolling');
+  await g.shot('thrill-photo');
+
   await page.evaluate(() => {
     STARFALL.start('ghost');
     const { game, world } = STARFALL;

@@ -81,9 +81,9 @@ export class World {
     const land = (this.lands[valley.id] ??= (() => {
       const group = new THREE.Group();
       const ground = buildGround(group, valley, pictures.cliff, this.village.lampData);
-      const { lights, poles } = markTrail(group, valley, this.sprite);
+      const { lights, poles, arches } = markTrail(group, valley, this.sprite);
       this.scene.add(group);
-      return { group, ground, lights, fields: [...plantTrees(group, valley.trees, pictures, this.clock), ...placeRocks(group, valley.rocks, pictures.cliff), poles] };
+      return { group, ground, lights, arches, poles, fields: [...plantTrees(group, valley.trees, pictures, this.clock), ...placeRocks(group, valley.rocks, pictures.cliff), poles] };
     })());
     for (const { group } of Object.values(this.lands)) group.visible = group === land.group;
     this.valley = valley;
@@ -234,7 +234,8 @@ export class World {
   /** Chooses the trees, rocks and poles in view, whenever the camera has moved or turned a little. */
   #cull() {
     const { x, z } = this.camera.position;
-    const yaw = Math.atan2(this.look.x - x, this.look.z - z);
+    const ahead = this.camera.getWorldDirection(new THREE.Vector3());
+    const yaw = Math.atan2(ahead.x, ahead.z);
     const wide = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect);
     const { seen } = this;
     if (seen && Math.hypot(x - seen.x, z - seen.z) < 2 && Math.abs(wrapAngle(yaw - seen.yaw)) < 0.05 && Math.abs(wide - seen.wide) < 0.04) return;
@@ -242,6 +243,46 @@ export class World {
     // Wider than the picture, so that nothing is missing at the edge until the next choice.
     const view = { x, z, sin: Math.sin(yaw), cos: Math.cos(yaw), half: Math.cos(Math.min(1.5, wide + 0.15)) };
     for (const f of this.fields) f.update(view);
+  }
+
+  /** Picture from the side at the moment the player reaches the finish: `{ src, line }`, `line` the place of the nose, 0 to 1. */
+  photo(game) {
+    const { valley, camera, renderer } = this;
+    const land = this.lands[valley.id];
+    const [me] = game.racers;
+    game.racers.forEach((r, i) => { if (!r.out) this.fleet.set(i, { ...r.sleigh, speed: Math.abs(r.sleigh.speed) }, valley, 0); });
+    this.fleet.commit();
+    const { x: w, y: h } = renderer.getSize(new THREE.Vector2());
+    const wide = Math.min(w, (h * 16) / 9);
+    const high = (wide * 9) / 16;
+    const kept = [camera.position.clone(), camera.quaternion.clone(), camera.fov];
+    // Beside the trail, high enough to see one sleigh behind the other. The arch and the poles would stand in the way.
+    const middle = valley.trail(me.dist + 1.9);
+    const from = valley.trail(me.dist + 1.9, -12);
+    const y = valley.heightAt(middle.x, middle.z);
+    camera.position.set(from.x, Math.max(y + 4.6, valley.heightAt(from.x, from.z) + 1.6), from.z);
+    camera.lookAt(middle.x, y + 1.1, middle.z);
+    camera.fov = (Math.atan(((7.4 / 12.7) * (w / wide)) / camera.aspect) * 360) / Math.PI;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const away = [...land.arches, land.lights, land.poles.near, land.poles.far, this.airflow.mesh].filter((o) => o.visible);
+    for (const o of away) o.visible = false;
+    this.seen = null;
+    this.#cull();
+    renderer.setRenderTarget(null);
+    renderer.render(this.scene, camera);
+    const picture = document.createElement('canvas');
+    [picture.width, picture.height] = [640, 360];
+    const k = renderer.domElement.width / w;
+    picture.getContext('2d').drawImage(renderer.domElement, ((w - wide) / 2) * k, ((h - high) / 2) * k, wide * k, high * k, 0, 0, 640, 360);
+    const nose = new THREE.Vector3(me.sleigh.x + Math.sin(me.sleigh.h) * 5, y + 1.3, me.sleigh.z + Math.cos(me.sleigh.h) * 5).project(camera);
+    for (const o of away) o.visible = true;
+    camera.position.copy(kept[0]);
+    camera.quaternion.copy(kept[1]);
+    camera.fov = kept[2];
+    camera.updateProjectionMatrix();
+    this.seen = null;
+    return { src: picture.toDataURL('image/jpeg', 0.86), line: 0.5 + (nose.x / 2) * (w / wide) };
   }
 
   burst(gift) { burst(this.spray, gift); }
