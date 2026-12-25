@@ -13,7 +13,7 @@ const point = async (id, test) => {
   try { await test(); console.log(`ok    ${id}`); } catch (e) { failed.push(id); console.log(`FAIL  ${id}: ${e.message.split('\n').slice(0, 6).join(' ')}`); }
 };
 const clashes = (page) => page.evaluate(() => {
-  const list = [...document.querySelectorAll('#stats, #guide, #mapbox, #pause, #boost, #fps, .pad button')].filter((e) => e.getClientRects().length).map((e) => ({ name: e.id || e.dataset.hold, r: e.getBoundingClientRect() }));
+  const list = [...document.querySelectorAll('#stats, #guide, #mapbox, #pause, #boost, #fps, #team, .pad button')].filter((e) => e.getClientRects().length).map((e) => ({ name: e.id || e.dataset.hold, r: e.getBoundingClientRect() }));
   const bad = list.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map((e) => `${e.name} outside`);
   list.forEach((a, i) => list.slice(i + 1).forEach((c) => { if (a.r.left < c.r.right - 1 && c.r.left < a.r.right - 1 && a.r.top < c.r.bottom - 1 && c.r.top < a.r.bottom - 1) bad.push(`${a.name} on ${c.name}`); }));
   return bad;
@@ -158,6 +158,19 @@ const parts = {
       await page.waitForTimeout(500);
       assert.deepEqual(await clashes(page), [], 'star hunt');
       if (width < 365) await g.shot(`plan-hunt-${width}-${height}`);
+      // Eight friends with long names gather stars together.
+      await page.evaluate(async () => {
+        const { Together } = await import('./src/sim/together.js');
+        const { game, world, loop } = STARFALL;
+        const team = new Together(world.valley, { people: Array.from({ length: 8 }, (_, i) => `Mammamwmmm${i}`), seat: 0, seed: 5, send() {} });
+        loop.paused = true;
+        for (const k of Object.keys(game)) delete game[k];
+        Object.setPrototypeOf(game, Object.getPrototypeOf(team));
+        Object.assign(game, { racers: team.racers, stars: team.stars, team: true, online: true, kind: 'hunt', player: team.player, sleighs: team.sleighs, total: 123, limit: 180, time: 60, valley: world.valley });
+      });
+      await page.waitForTimeout(400);
+      assert.deepEqual(await clashes(page), [], 'eight together');
+      if (width === 740 || height === 640 || width === 800) await g.shot(`plan-team-${width}-${height}`);
       await page.evaluate(() => { STARFALL.start('ghost'); STARFALL.game.ghost = { name: 'Mammamwmmmwm', time: 125.123, trace: [[0, 0, 0, 0], [1, 0, 0, 0]] }; });
       await page.waitForTimeout(500);
       assert.deepEqual(await clashes(page), [], 'duel with a long name');

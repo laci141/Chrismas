@@ -10,6 +10,7 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - Finished work goes into a pull request against `main`, never straight to `main`. The user looks at it and merges it ("Squash and merge"). That puts https://starfall-sleigh.laszlokasa6.workers.dev live by itself in about half a minute to two minutes; check the live address afterwards and start the next branch from the new `main`.
 - The repository is public: no private data. `.claude/` and `PROMPT.md` stay out of commits.
 - Glass panels on phone and desktop, and say so in the answer. The middle of the picture stays free of panels. No moon in the sky.
+- A new size empties the canvas: draw again at once (`World.again()`), otherwise it flashes.
 - No flashing light: use `rhythm()` (`src/render/rhythm.js`). Single flashes may only fade.
 
 ## Rules of the engine
@@ -24,6 +25,8 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 - Anything solid goes in with `valley.addSolid`; trees, rocks and the golden present keep away from it. Ways come first: trees and rocks also keep away from the trail and from `valley.paths`.
 - `valley.paths` (side paths and shortcuts) come from `LOOPS` and `CUTS` in `valley.js`. `network.js` finds the way, `missions.js` holds the daily tasks, `gifts.js` presents and snowballs.
 - Online: `worker/index.js` only passes messages on. Everybody computes their own sleigh, also its hits; the host drives the empty places and decides who is out (`netrace.js`). A new message type needs a line in both files. The field comes from the seed.
+- Stars together: `src/sim/together.js` with `kind: 'hunt'` and `team: true`, so map, arrow and panels of the hunt work. Everybody sends `star` messages (`pick`, `lose`, `home`); the lower seat wins a star that two pick at once. Sleighs of others come from `replay.js`, as in the race.
+- Photo finish: `World.photo()` draws one extra picture from the side at the moment of the finish, `CLOSE` in `main.js` says how close.
 - Slipstream: `DRAFT` in `race.js`, `WIND` in `sleigh.js`; clean landing: `FLIGHT` and `JUMP` there. `game.chase` is the sleigh to pass while the player is last near a gate; edge, drums and messages follow it.
 - Knockout: `LAPS`, `GATES`, `GRID` in `race.js`. Laps times gates minus one sleighs drop out, so with a field of 8 that has to stay 5 for three at the finish.
 - A ghost lap in a link (`#lap=`): bytes in `src/sim/duel.js`, panel in `src/ui/duel.js`. Raise `VERSION` when the trail or the format changes.
@@ -36,5 +39,5 @@ Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. 
 
 ## Tests
 
-- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `thrill.cjs`, `mobile.cjs`, `plan.cjs pc`, `phone`, `sizes`, `loading`, and `online.cjs server`, `room`, `race`. `engines.py` runs the game in Firefox and WebKit. Results by point: `docs/TESZTJELENTES.md`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `valleys.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
+- `npm test`, then `tools/check/play.cjs keys`, `touch`, `eve`, `duel`, `duel-phone`, `thrill.cjs`, `mobile.cjs`, `plan.cjs pc`, `phone`, `sizes`, `loading`, and `online.cjs server`, `room`, `stars`, `race`. `engines.py` runs the game in Firefox and WebKit. Results by point: `docs/TESZTJELENTES.md`. Run at most three browser checks together, `online.cjs race` alone. Look at pictures too: `view.cjs`, `valleys.cjs`, `paths.cjs`, `gifts.cjs`, `spots.cjs`, `model.cjs`.
 - There is no graphics card in the cloud: frame times measured there say nothing.

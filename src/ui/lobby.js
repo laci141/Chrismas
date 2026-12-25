@@ -18,6 +18,7 @@ export class Lobby {
     $('room-start').onclick = () => this.start();
     $('room-level').onclick = () => { const names = Object.keys(hooks.levels); this.link?.send({ t: 'level', level: names[(names.indexOf(this.room.level) + 1) % names.length] }); };
     $('room-valley').onclick = () => { const names = Object.keys(hooks.valleys); this.link?.send({ t: 'valley', valley: names[(names.indexOf(this.room.valley) + 1) % names.length] }); };
+    for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => this.link?.send({ t: 'mode', mode: b.dataset.mode });
     $('room-copy').onclick = async () => {
       const url = `${location.origin}${location.pathname}?room=${this.link.code}`;
       if (hooks.touch() && navigator.share) {
@@ -104,8 +105,12 @@ export class Lobby {
       return li;
     }));
     const free = 8 - room.players.length;
-    $('room-hint').textContent = room.phase === 'race' ? 'A race is running. You are in the next one.' : this.isHost ? `${free ? `Computer drivers take the ${free} free ${free === 1 ? 'place' : 'places'}.` : 'All places are taken.'}` : 'The host starts the race.';
+    const stars = room.mode === 'stars';
+    for (const b of document.querySelectorAll('[data-mode]')) { b.disabled = !this.isHost || room.phase === 'race'; b.setAttribute('aria-pressed', b.dataset.mode === room.mode); }
+    $('room-hint').textContent = room.phase === 'race' ? 'A game is running. You are in the next one.' : stars ? 'Three minutes, one sky: every star counts for all of you.' : this.isHost ? `${free ? `Computer drivers take the ${free} free ${free === 1 ? 'place' : 'places'}.` : 'All places are taken.'}` : 'The host starts the race.';
     $('room-start').hidden = !this.isHost || room.phase === 'race';
+    $('room-start').textContent = stars ? 'Start together' : 'Start the race';
+    $('room-level').hidden = stars;
     $('room-valley').disabled = $('room-level').disabled = !this.isHost || room.phase === 'race';
     $('room-valley').textContent = `Valley: ${this.hooks.valleys[room.valley]}`;
     $('room-level').textContent = `Computer drivers: ${this.hooks.levels[room.level]}`;

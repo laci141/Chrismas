@@ -5,7 +5,7 @@ import { GATES } from '../sim/race.js';
 import { RIM } from '../sim/valley.js';
 
 const INK = { ground: '#090d1c', wood: '#101e28', ice: '#1d5a78', shore: '#7fd0ee', trail: '#ffffff', side: '#0096ff', cut: '#28f046', guide: '#ff3cbe', red: '#e61928', star: '#ffdd28', ring: '#5c6c96' };
-const SEATS = ['#ff5562', '#4fc07d', '#6f9bff', '#e6eaf2', '#f0a050', '#b083e8', '#f0d36a', '#4fc9d2'];
+export const SEATS = ['#ff5562', '#4fc07d', '#6f9bff', '#e6eaf2', '#f0a050', '#b083e8', '#f0d36a', '#4fc9d2'];
 const FULL = (RIM - 36) * 2; // metres across in the large map; no way leads further out
 const VIEW = 300; // metres across in the small map
 

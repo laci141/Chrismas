@@ -52,7 +52,7 @@
     <button id="play-eve" class="main" data-start="eve"><b>Christmas Eve</b><span id="best-eve"></span></button>
     <button data-start="hunt"><b>Star hunt</b><span id="best-hunt"></span></button>
     <button data-start="race"><b>Knockout race</b><span id="best-race"></span></button>
-    <button id="play-friends"><b>Race with friends</b><span>Online, up to eight</span></button>
+    <button id="play-friends"><b>Play with friends</b><span>Online, up to eight</span></button>
     <button data-start="ghost"><b>Ghost lap</b><span id="best-ghost"></span></button>
     <div class="options">
       <button id="set-paint"></button>
@@ -80,6 +80,7 @@
     <button id="mapbox" class="glass" aria-label="Open the large map"><canvas id="map" width="340" height="340"></canvas></button>
     <section id="boost" class="glass" data-charge="0"><span><b id="speed">0</b> km/h</span><div class="track"><i id="tank"></i></div></section>
   </div>
+  <ul id="team" class="glass" hidden></ul>
   <button id="pause" class="glass" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
   <p id="fps" class="glass" aria-hidden="true" hidden><b></b><span></span></p>
   <p id="toast" role="status"></p>
@@ -104,8 +105,8 @@
   <button id="quit">Menu</button>
 </section>
 
-<section id="room" class="glass panel" aria-label="Race with friends">
-  <h2>Race with friends</h2>
+<section id="room" class="glass panel" aria-label="Play with friends">
+  <h2>Play with friends</h2>
   <div id="room-door">
     <label>Your name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
     <button id="room-create" class="main">Open a room</button>
@@ -116,6 +117,7 @@
     <p id="room-letters"></p>
     <button id="room-copy">Send invitation link</button>
     <input id="room-link" aria-label="Invitation link" readonly hidden>
+    <div class="modes"><button data-mode="race">Knockout race</button><button data-mode="stars">Stars together</button></div>
     <ol id="room-players" class="people"></ol>
     <p id="room-hint"></p>
     <button id="room-start" class="main">Start the race</button>
@@ -135,6 +137,7 @@
 </section>
 
 <section id="done" class="glass panel" aria-label="Result">
+  <div id="photo" hidden><img alt="Photo of the finish"><u></u><b>Photo finish</b><i></i></div>
   <h2 id="result-title"></h2>
   <p id="result-text"></p>
   <div id="versus" hidden><div><span>You</span><b id="versus-me"></b></div><div><span id="versus-name"></span><b id="versus-rival"></b></div></div>

@@ -161,8 +161,9 @@ export class Stars {
       if (!s || s.state === 'home') object.scale.setScalar(0);
       else if (s.state === 'carried') {
         const a = time * 2.4 + on * 1.57;
+        const bearer = s.carrier ?? pose; // online also a friend's sleigh
         on++;
-        object.position.set(pose.x - Math.sin(pose.h) * 0.8 + Math.sin(a) * 0.85, pose.y + 2.35 + Math.sin(time * 3 + on) * 0.1, pose.z - Math.cos(pose.h) * 0.8 + Math.cos(a) * 0.85);
+        object.position.set(bearer.x - Math.sin(bearer.h) * 0.8 + Math.sin(a) * 0.85, bearer.y + 2.35 + Math.sin(time * 3 + on) * 0.1, bearer.z - Math.cos(bearer.h) * 0.8 + Math.cos(a) * 0.85);
         object.scale.setScalar(0.34);
       } else {
         object.position.set(s.x, s.y + 1.5 + Math.sin(time * 1.8 + i) * 0.22, s.z);
@@ -402,6 +403,7 @@ export function markTrail(scene, valley, sprite) {
   const poles = new Field(scene, spots.map((matrix) => ({ x: matrix.elements[12], z: matrix.elements[14], matrix })), pole, material, { shadow: false, size: 2 });
 
   const R = TRAIL_HALF + 1.6;
+  const arches = [];
   const arch = striped(new THREE.TorusGeometry(R, 0.28, 8, 44, Math.PI), { n: 30, along: 'x' });
   for (let i = 0; i < GATES; i++) {
     const p = valley.trail((i * valley.length) / GATES);
@@ -416,6 +418,7 @@ export function markTrail(scene, valley, sprite) {
     board.rotation.y = Math.PI; // read by those who arrive
     board.applyMatrix4(place);
     scene.add(mesh, board);
+    arches.push(mesh, board);
     for (let k = 1; k < 26; k++) {
       const a = (k / 26) * Math.PI;
       const v = new THREE.Vector3(Math.cos(a) * (R - 0.35), Math.sin(a) * (R - 0.35), 0).applyMatrix4(place);
@@ -425,5 +428,5 @@ export function markTrail(scene, valley, sprite) {
   const lights = lamps(bulbs, sprite, 0.7);
   lights.uniforms.uHome.value = 1;
   scene.add(lights);
-  return { lights, poles };
+  return { lights, poles, arches };
 }

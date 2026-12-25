@@ -16,6 +16,7 @@ import { headStart, Race } from './sim/race.js';
 import { Network } from './sim/network.js';
 import { steady } from './sim/pilot.js';
 import { PACE, REST } from './sim/sleigh.js';
+import { Together } from './sim/together.js';
 import { Valley } from './sim/valley.js';
 import { Duel } from './ui/duel.js';
 import { Fps } from './ui/fps.js';
@@ -156,6 +157,15 @@ function startOnline(m) {
   mode = 'net';
   seats = m.seats;
   sound.wake();
+  if (m.mode === 'stars') {
+    home = 0;
+    aurora = false;
+    game = new Together(world.valley, { people: lobby.people(seats), seat, seed: m.seed, send: lobby.link.send });
+    sound.play('calm');
+    enter();
+    hud.say('Bring home as many stars as you can, together', '', 'Three minutes. When all twelve are home, new ones fall.');
+    return;
+  }
   home = STARS;
   aurora = true;
   game = new NetRace(world.valley, { people: lobby.people(seats), seat, seed: m.seed, level: m.level, host: lobby.isHost, send: lobby.link.send });
@@ -207,7 +217,29 @@ async function openDuel() {
   return true;
 }
 
+/** The list after gathering stars together. */
+function showTeam() {
+  $('result-table').replaceChildren(...game.table.map((r) => {
+    const li = document.createElement('li');
+    li.style.setProperty('--seat', SEAT_COLORS[r.seat]);
+    li.classList.toggle('me', r.me);
+    const [name, count] = [document.createElement('span'), document.createElement('span')];
+    name.textContent = r.name;
+    count.textContent = `${r.count} ${r.count === 1 ? 'star' : 'stars'}`;
+    li.append(name, count);
+    return li;
+  }));
+  const best = (game.before ??= mine().team ?? 0); // the best from before this game, however often the list is drawn
+  if (game.total > best) { mine().team = game.total; save('records', records); }
+  $('result-title').textContent = `${game.total} ${game.total === 1 ? 'star' : 'stars'} together`;
+  $('result-text').textContent = game.total > best && best ? 'A new best for this valley.' : game.wave ? `You filled the whole sky${game.wave > 1 ? ` ${game.wave} times` : ''}.` : 'The sky shines again a little more.';
+  rows([['Best in this valley', String(mine().team ?? 0)]]);
+  $('next').disabled = !lobby.isHost;
+  $('next').textContent = lobby.isHost ? 'Once more' : 'The host starts again';
+}
+
 function showTable() {
+  if (game.team) { showTeam(); return; }
   $('result-table').replaceChildren(...game.table.map((r) => {
     const li = document.createElement('li');
     li.style.setProperty('--seat', SEAT_COLORS[r.seat]);
@@ -243,6 +275,21 @@ function toMenu(keep = false) {
 
 const rows = (list) => { $('result-rows').replaceChildren(...list.map(([k, v]) => { const d = document.createElement('div'); const [a, b] = [document.createElement('dt'), document.createElement('dd')]; a.textContent = k; b.textContent = v; d.append(a, b); return d; })); };
 
+/** One sentence for a close finish, otherwise nothing. */
+const closeCall = ({ close }) => (!close || Math.abs(close.gap) >= CLOSE ? '' : close.gap > 0 ? `Ahead of ${close.name} by ${close.gap.toFixed(2)} s.` : `${close.name} was ${Math.abs(close.gap).toFixed(2)} s faster.`);
+const CLOSE = 0.3; // seconds; about every third finish is that close
+
+function showPhoto({ name, gap }) {
+  const { src, line } = world.photo(game);
+  const [img, mark, , time] = $('photo').children;
+  img.src = src;
+  mark.style.left = `${line * 100}%`;
+  time.textContent = `${gap > 0 ? '+' : '−'}${Math.abs(gap).toFixed(2)} s`;
+  $('photo').title = gap > 0 ? `Ahead of ${name}` : `${name} was ahead`;
+  $('photo').hidden = false;
+  $('done').classList.add('pictured');
+}
+
 function finish(e) {
   const title = $('result-title');
   const text = $('result-text');
@@ -250,11 +297,13 @@ function finish(e) {
   const store = () => save('records', records);
   next.disabled = false;
   $('result-table').replaceChildren();
-  $('versus').hidden = true;
+  $('versus').hidden = $('photo').hidden = true;
+  $('done').classList.remove('pictured');
+  if (e.close && Math.abs(e.close.gap) < CLOSE) showPhoto(e.close);
   duel.offer(null);
   if (mode === 'net') {
     title.textContent = e.reached ? (e.place === 1 ? 'You won the race' : `${nth(e.place)} place`) : `Out in ${nth(e.place)} place`;
-    text.textContent = '';
+    text.textContent = closeCall(e);
     rows([]);
     showTable();
     next.onclick = () => lobby.start();
@@ -278,6 +327,7 @@ function finish(e) {
   } else if (game.kind === 'race') {
     title.textContent = e.reached ? (e.place === 1 ? 'You won the race' : `${nth(e.place)} place`) : `Out in ${nth(e.place)} place`;
     text.textContent = e.reached ? (e.place === 1 ? 'The whole village cheers for you.' : 'You are one of the three who reached the finish.') : 'You were the last one at the gate. Drift through the corners and save the boost for the metres before a gate.';
+    if (closeCall(e)) text.textContent = closeCall(e);
     if (!records.race || e.place < records.race) { records.race = e.place; store(); }
     rows([['Rivals', LEVELS[settings.level]], ['Time', formatTime(e.time)], ['Best place', nth(records.race)]]);
     next.textContent = 'Race again';
@@ -322,7 +372,15 @@ function handle(e) {
     home = e.home;
     aurora = home === STARS;
     world.stars.launch(e.stars.length);
-    hud.say(`${e.stars.length === 1 ? 'One star' : `${e.stars.length} stars`} back in the sky`, 'gold');
+    const many = e.stars.length === 1 ? 'one star' : `${e.stars.length} stars`;
+    const more = game.team && e.left ? `${e.left} more until new ones fall` : '';
+    if (game.team && !e.mine) hud.say(`${e.name} brought ${many} home`, 'gold', more); else hud.say(`${many[0].toUpperCase()}${many.slice(1)} back in the sky`, 'gold', more);
+  } else if (e.type === 'wave') {
+    home = 0;
+    aurora = false;
+    findWay();
+    sound.play('calm');
+    hud.say('The sky is full!', 'gold', 'Twelve new stars are falling');
   } else if (e.type === 'count') hud.count(String(e.n));
   else if (e.type === 'go') hud.count('Go!');
   else if (e.type === 'out' && e.id !== 0) {
@@ -339,7 +397,7 @@ function handle(e) {
   } else if (e.type === 'splat') {
     world.splat(e.racer.sleigh);
     if (e.mine) { world.shake = 0.7; hud.say('Hit by a snowball!', 'red'); }
-  } else if (e.type === 'left') hud.say(`${e.name} left, a computer driver takes over`);
+  } else if (e.type === 'left') hud.say(e.stars ? `${e.name} left` : `${e.name} left, a computer driver takes over`);
   else if (e.type === 'table') { if (screen === 'done') showTable(); }
   else if (e.type === 'reset') { world.snap(game.player); }
   else if (e.type === 'finish') finish(e);
@@ -386,6 +444,8 @@ const loop = new FixedLoop({
   render(alpha, dt, elapsed) {
     if (!game) return;
     fps.frame(elapsed);
+    // Before the drawing: another size empties the canvas, and an empty one must never be seen.
+    if (screen === 'play' && !document.hidden) pace.frame(elapsed);
     if (screen === 'play' && !mapOpen && (wayAge += dt) > 0.4) { wayAge = 0; findWay(); }
     const still = screen === 'pause' && mode !== 'net';
     world.draw(game, still ? 1 : alpha, still ? 0 : dt, { screen: screen === 'room' ? 'menu' : screen, home, aurora, way });
@@ -393,7 +453,6 @@ const loop = new FixedLoop({
     if (mapOpen && mode === 'net') hud.map.drawLarge(game, home, way);
     const p = game.player;
     sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play', drums: Boolean(screen === 'play' && !game.done && game.chase), rumble: rumbling() });
-    if (screen === 'play' && !document.hidden) pace.frame(elapsed);
   },
 });
 
@@ -520,7 +579,7 @@ async function boot() {
   $('play-friends').onclick = () => openRoom();
   $('room-leave').onclick = () => { lobby.leave(); show('menu'); };
   // Follows the canvas itself; that also catches the turn of a phone and address bars that come and go.
-  new ResizeObserver(() => world.resize()).observe($('view'));
+  new ResizeObserver(() => { world.resize(); world.again(); }).observe($('view'));
   document.addEventListener('visibilitychange', () => { lobby.link?.send({ t: 'away', away: document.hidden }); if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   const invited = new URLSearchParams(location.search).get('room');

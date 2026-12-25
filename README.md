@@ -16,7 +16,7 @@ Plain ES modules and three.js 0.180, no build step. Online rooms run on a small 
 | **Christmas Eve** | Three minutes to bring stars to the village tree. Every star lights a house and a piece of the Milky Way, and gives a better place on the grid and more boost in the race that follows. |
 | **Star hunt** | All twelve stars against the clock, with medals. The stars lie somewhere else every day. |
 | **Knockout race** | Eight sleighs, one lap, five gates. The last one at every gate is out, three reach the finish. `N` shows all gates on the map. Drive close behind another sleigh for its slipstream, then pull out and pass. Seven rivals with habits of their own, and one avalanche on the way. |
-| **Race with friends** | The knockout race online: open a room, send the code, up to eight people. Computer drivers take the free places. |
+| **Play with friends** | Online: open a room, send the code, up to eight people. The host chooses the knockout race, where computer drivers take the free places, or **Stars together**: three minutes to bring home as many stars as you can as a team. |
 | **Ghost lap** | One lap against your own best drive. Send the lap to a friend as a link: they race your ghost and can send their lap back. The whole lap is inside the link, nothing is stored on a server. |
 
 Every star lies on a side path that leads back to the trail; pink lights show the way. Three tasks a day, one of them a hidden golden present, open new sleigh colours.

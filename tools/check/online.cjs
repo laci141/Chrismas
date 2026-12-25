@@ -1,7 +1,8 @@
-// Rooms with the real server code. Usage: node tools/check/online.cjs <server|room|race> [out folder] [address]
+// Rooms with the real server code. Usage: node tools/check/online.cjs <server|room|stars|race> [out folder] [address]
 //   Without an address a local server is started; with one the live game is tested.
 //   server  bare connections: codes, full rooms, rights of the host, broken messages, a host who leaves
 //   room    a wrong code, a forbidden clipboard, a third player, a lost connection and the way back
+//   stars   two gather the same stars, a new sky falls, one leaves, the result
 //   race    two browsers in one room; then the host closes the page
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -11,7 +12,7 @@ const { join } = require('node:path');
 const { open } = require('./lib.cjs');
 
 const [part = 'server', out, live] = process.argv.slice(2);
-const port = { server: 8791, race: 8792, room: 8793 }[part];
+const port = { server: 8791, race: 8792, room: 8793, stars: 8794 }[part];
 const home = live ?? `http://127.0.0.1:${port}/`;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const until = async (what, test, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await test(); if (v) return v; if (Date.now() > end) throw new Error(`waited in vain: ${what}`); await pause(100); } };
@@ -111,6 +112,51 @@ const parts = {
     await Promise.all([a, c].map((g) => people(g, 3)));
     await c.page.waitForFunction(() => document.getElementById('room-hint').textContent.includes('next one'));
     return (await Promise.all([a, b, c].map((g) => g.close()))).flat();
+  },
+  async stars() {
+    const [a, b] = await Promise.all(['Anna', 'Ben'].map((name, i) => open({ size: i ? '390x700' : '740x340', touch: true, url: home, out, settings: { name } })));
+    await a.page.tap('#play-friends');
+    await a.page.tap('#room-create:not([disabled])');
+    await b.page.goto(`${home}?room=${await until('a code', () => a.page.evaluate(() => STARFALL.lobby.room && STARFALL.lobby.link.code))}`);
+    await a.page.waitForFunction(() => STARFALL.lobby.room.players.length === 2, null, { timeout: 30000 });
+    await a.page.tap('[data-mode=stars]');
+    await b.page.waitForFunction(() => document.querySelector('[data-mode=stars]').getAttribute('aria-pressed') === 'true' && document.getElementById('room-hint').textContent.startsWith('Three minutes'), null, { timeout: 9000 });
+    await a.shot('stars-room');
+    await a.page.tap('#room-start');
+    const both = (test, arg) => Promise.all([a, b].map((g) => g.page.waitForFunction(test, arg, { timeout: 30000 })));
+    await both(() => STARFALL.game.team);
+    const spots = (g) => g.page.evaluate(() => STARFALL.game.stars.map((s) => [Math.round(s.x), Math.round(s.z)]));
+    assert.deepEqual(await spots(a), await spots(b), 'the same sky');
+    /** Puts a player on the given stars and then beside the village tree. */
+    const fetch4 = async (g, ids) => {
+      for (const id of ids) { await g.page.evaluate((i) => { const { player, stars } = STARFALL.game; player.place(stars[i].x, stars[i].z, 0); }, id); await g.page.waitForFunction((n) => STARFALL.game.stars[n].state === 'carried', id, { timeout: 15000 }); }
+      const other = g === a ? b : a;
+      await other.page.waitForFunction((n) => STARFALL.game.stars[n].state === 'carried' && STARFALL.game.stars[n].carrier, ids.at(-1), { timeout: 15000 });
+      await g.page.evaluate(() => STARFALL.game.player.place(0, 9, 0));
+    };
+    await fetch4(b, [0, 1, 2]);
+    await a.page.waitForFunction(() => STARFALL.game.total === 3 && document.getElementById('toast').textContent.startsWith('Ben brought 3 stars home'), null, { timeout: 15000 });
+    await a.shot('stars-together');
+    await b.shot('stars-together');
+    await fetch4(a, [3, 4, 5, 6]);
+    await fetch4(b, [7, 8, 9, 10]);
+    await fetch4(a, [11]);
+    await both(() => STARFALL.game.wave === 1 && STARFALL.game.total === 12);
+    assert.deepEqual(await spots(a), await spots(b), 'the same new sky');
+    assert.equal(await a.page.evaluate(() => [...document.querySelectorAll('#team li')].map((l) => l.textContent).join()), 'You5,Ben7');
+    // One leaves with a star on board: it falls again.
+    await b.page.evaluate(() => { const { player, stars } = STARFALL.game; player.place(stars[4].x, stars[4].z, 0); });
+    await a.page.waitForFunction(() => STARFALL.game.stars[4].state === 'carried', null, { timeout: 15000 });
+    const faults = await b.close();
+    await a.page.waitForFunction(() => STARFALL.game.stars[4].state === 'fallen' && document.querySelector('#team .gone'), null, { timeout: 15000 });
+    await a.page.evaluate(() => { STARFALL.game.time = 179; });
+    await a.page.waitForFunction(() => STARFALL.screen === 'done', null, { timeout: 30000 });
+    assert.equal(await a.page.textContent('#result-title'), '12 stars together');
+    assert.equal(await a.page.isDisabled('#next'), false);
+    await a.shot('stars-result');
+    await a.page.tap('#next');
+    await a.page.waitForFunction(() => STARFALL.screen === 'play' && STARFALL.game.team && STARFALL.game.total === 0, null, { timeout: 15000 });
+    return [...faults, ...(await a.close())];
   },
   async race() {
     const [a, b] = await Promise.all([0, 1].map((i) => open({ size: '640x360', url: home, out, settings: { name: ['Anna', 'Ben'][i] } })));

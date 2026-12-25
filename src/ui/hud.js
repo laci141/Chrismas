@@ -3,7 +3,7 @@
 import { formatTime } from '../core/math.js';
 import { CARRY, STARS } from '../sim/hunt.js';
 import { PACE } from '../sim/sleigh.js';
-import { ValleyMap } from './map.js';
+import { SEATS as SEAT_COLORS, ValleyMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
@@ -36,10 +36,12 @@ export class Hud {
     const charge = p.charge > 1.6 ? 2 : p.charge > 0.7 ? 1 : 0;
     if (this.last.charge !== charge) { this.last.charge = charge; $('boost').dataset.charge = charge; }
 
+    if (game.kind !== 'hunt') this.#team(game);
     if (game.kind === 'hunt') {
       const carried = game.carried.length;
-      this.#text('big', `${game.home}/${STARS}`);
-      this.#text('label', 'stars home');
+      this.#text('big', game.team ? String(game.total) : `${game.home}/${STARS}`);
+      this.#text('label', game.team ? 'stars together' : 'stars home');
+      this.#team(game);
       this.#text('time', game.limit ? clock(game.limit - game.time) : formatTime(game.time).slice(0, -2));
       this.#text('extra', carried ? `On board: ${carried} of ${CARRY}` : 'Sleigh is empty');
       if (way) {
@@ -71,6 +73,24 @@ export class Hud {
       this.#text('extra', game.ghost?.name ? `${game.ghost.name}’s lap` : 'One lap');
       this.#text('where', `Finish in ${Math.max(0, Math.round(game.goal - game.racers[0].dist))} m`);
     }
+  }
+
+  /** Who has brought home how many. */
+  #team(game) {
+    const list = game.team ? game.racers.map((r) => `${r.seat}|${r.out ? 1 : 0}|${r.id ? r.name : 'You'}|${r.count}`).join('\n') : '';
+    if (this.last.team === list) return;
+    this.last.team = list;
+    $('team').hidden = !list;
+    $('team').replaceChildren(...(game.team ? game.racers : []).map((r) => {
+      const li = document.createElement('li');
+      li.style.setProperty('--seat', SEAT_COLORS[r.seat]);
+      li.classList.toggle('gone', r.out);
+      const [name, count] = [document.createElement('span'), document.createElement('b')];
+      name.textContent = r.id ? r.name : 'You';
+      count.textContent = r.count;
+      li.append(name, count);
+      return li;
+    }));
   }
 
   /** @param more a smaller second line */
