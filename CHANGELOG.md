@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- The landscape was gone for one frame when the graphics became lighter on a slow phone, or when the phone was turned.
 - An old note no longer shows up again when the next race starts.
 - On phones the panel above the map did not turn red for the last one.
 - Boulders on slopes no longer hang in the air on their lower side.

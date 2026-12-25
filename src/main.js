@@ -444,6 +444,8 @@ const loop = new FixedLoop({
   render(alpha, dt, elapsed) {
     if (!game) return;
     fps.frame(elapsed);
+    // Before the drawing: another size empties the canvas, and an empty one must never be seen.
+    if (screen === 'play' && !document.hidden) pace.frame(elapsed);
     if (screen === 'play' && !mapOpen && (wayAge += dt) > 0.4) { wayAge = 0; findWay(); }
     const still = screen === 'pause' && mode !== 'net';
     world.draw(game, still ? 1 : alpha, still ? 0 : dt, { screen: screen === 'room' ? 'menu' : screen, home, aurora, way });
@@ -451,7 +453,6 @@ const loop = new FixedLoop({
     if (mapOpen && mode === 'net') hud.map.drawLarge(game, home, way);
     const p = game.player;
     sound.update(dt, { speed: Math.abs(p.speed), slip: p.slip, air: p.air, playing: screen === 'play', drums: Boolean(screen === 'play' && !game.done && game.chase), rumble: rumbling() });
-    if (screen === 'play' && !document.hidden) pace.frame(elapsed);
   },
 });
 
@@ -578,7 +579,7 @@ async function boot() {
   $('play-friends').onclick = () => openRoom();
   $('room-leave').onclick = () => { lobby.leave(); show('menu'); };
   // Follows the canvas itself; that also catches the turn of a phone and address bars that come and go.
-  new ResizeObserver(() => world.resize()).observe($('view'));
+  new ResizeObserver(() => { world.resize(); world.again(); }).observe($('view'));
   document.addEventListener('visibilitychange', () => { lobby.link?.send({ t: 'away', away: document.hidden }); if (document.hidden) { if (screen === 'play') pause(); sound.sleep(); } else if (sound.ctx) sound.wake(); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   const invited = new URLSearchParams(location.search).get('room');

@@ -168,7 +168,12 @@ export class World {
     this.tracks.clear();
   }
 
-  draw(game, alpha, dt, { screen, home, aurora, way }) {
+  /** The last picture once more, at once: a new size has emptied the canvas. */
+  again() { if (this.last) this.draw(this.last[0], this.last[1], 0, this.last[2]); }
+
+  draw(game, alpha, dt, view) {
+    const { screen, home, aurora, way } = view;
+    this.last = [game, alpha, view];
     const time = (this.clock.value += dt);
     this.shownHome = home < this.shownHome ? home : damp(this.shownHome, home, 0.9, dt);
     this.aurora = damp(this.aurora, aurora ? 1 : 0, 0.5, dt);

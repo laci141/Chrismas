@@ -77,6 +77,24 @@ const lost = (page, at) => page.evaluate((s) => [...document.querySelectorAll(`$
   const [where, map, speed] = await page.evaluate(() => ['guide', 'mapbox', 'boost'].map((id) => document.getElementById(id).getBoundingClientRect().top));
   assert.ok(where < map && map < speed, 'the next goal above the map, the speed below it');
 
+  // Neither a lighter picture nor a new size may leave an empty canvas behind: that would be a flash.
+  const empty = await page.evaluate(() => new Promise((ok) => {
+    const { loop, world } = STARFALL;
+    const gl = world.renderer.getContext();
+    const dark = () => { const p = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return p[0] + p[1] + p[2] === 0; };
+    const found = [];
+    let changes = 0;
+    for (let i = 0; i < 3; i++) document.getElementById('set-quality').click(); // once round: the watch over the speed begins anew
+    loop.paused = true;
+    for (let i = 0; i < 260; i++) { const { step } = world; loop.render(1, 0.05, 0.05); if (world.step === step) continue; changes++; if (dark()) found.push(`step ${world.step}`); }
+    if (!changes) found.push('the picture never got lighter');
+    loop.paused = false;
+    const view = document.getElementById('view');
+    new ResizeObserver((_, watch) => { if (view.style.width) { watch.disconnect(); if (dark()) found.push('resize'); view.style.width = ''; ok(found); } }).observe(view);
+    requestAnimationFrame(() => { view.style.width = '90%'; });
+  }));
+  assert.deepEqual(empty, [], 'an empty canvas');
+
   // Thumbs: on the arrow, beside it, gently, and with the other thumb on Boost at the same time.
   const middle = await page.evaluate(() => { const r = document.querySelector('.pad.left').getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
   const [cx, cy] = middle;
