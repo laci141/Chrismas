@@ -17,7 +17,11 @@ import { glowSprite, Village } from './village.js';
 // What is given up when frames take too long: share of the pixels, shadows. None of it builds new programs for the
 // graphics card: that would stop the picture for a second or more in the middle of a race.
 const LOW = [[1, true], [0.8, true], [0.65, true], [0.65, false], [0.5, false]];
-const HIGH = [[1, true], [0.82, true], [0.67, true], [0.55, true], [0.55, false]];
+const HIGH = [[1, 2], [1, true], [0.82, true], [0.67, true], [0.55, false]];
+// The shadow picture: half its side, how far before the player its middle lies, its pixels, and how far round the
+// middle trees and rocks throw shadows. `far` is for "High": shadows stand long before the sleigh gets there.
+const NEAR = { half: 48, ahead: 18, size: 2048, reach: 68 };
+const FAR = { half: 120, ahead: 80, size: 4096, reach: 150 };
 
 const COLORS = ['#b8202c', '#2f7d4f', '#3a63b5', '#c9ced8', '#c4762a', '#6b3fa0', '#d3b04a', '#2b8b93'];
 
@@ -116,7 +120,6 @@ export class World {
     this.quality = id;
     this.step = 0;
     this.renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    this.sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
     for (const part of [...Object.values(this.lands).flatMap((l) => [l.ground, ...l.fields]), this.fleet, this.ghost, this.slide]) part.setLow(low);
@@ -146,11 +149,20 @@ export class World {
 
   /** Without shadows the shadow picture is emptied once and then left alone. Switching the light itself would rebuild every program. */
   #shade(on) {
-    const { camera } = this.sun.shadow;
-    Object.assign(camera, on ? { near: 10, far: 260 } : { near: 9000, far: 9001 });
-    camera.updateProjectionMatrix();
-    this.renderer.shadowMap.autoUpdate = on;
+    const { shadow } = this.sun;
+    const box = (this.box = on === 2 ? FAR : NEAR);
+    const size = this.quality === 'low' ? 1024 : box.size;
+    if (shadow.mapSize.x !== size) {
+      shadow.mapSize.setScalar(size);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    const { half } = box;
+    Object.assign(shadow.camera, { left: -half, right: half, top: half, bottom: -half }, on ? { near: 10, far: 300 } : { near: 9000, far: 9001 });
+    shadow.camera.updateProjectionMatrix();
+    this.renderer.shadowMap.autoUpdate = !!on;
     this.renderer.shadowMap.needsUpdate = true;
+    this.seen = null;
   }
 
   /** The scene to the screen, in the way of the chosen quality. */
@@ -245,11 +257,11 @@ export class World {
     this.trailLights.uniforms.uTime.value = time;
 
     this.#film(game, me, dt, screen, time);
-    this.#cull();
     this.lantern.position.set(me.x + Math.sin(me.h) * 2.4, me.y + 2.1, me.z + Math.cos(me.h) * 2.4);
-    this.sun.target.position.set(me.x + Math.sin(me.h) * 18, me.y, me.z + Math.cos(me.h) * 18);
+    this.sun.target.position.set(me.x + Math.sin(me.h) * this.box.ahead, me.y, me.z + Math.cos(me.h) * this.box.ahead);
     if (screen === 'menu') this.sun.target.position.set(0, 0, 0);
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(62, 88, -54));
+    this.#cull();
 
     const tall = this.renderer.domElement.height;
     for (const u of [this.slide.uniforms, this.guide.uniforms, this.snow.uniforms, this.spray.uniforms, this.village.bulbs.uniforms, this.trailLights.uniforms]) u.uTall.value = tall * 0.87;
@@ -266,7 +278,7 @@ export class World {
     if (seen && Math.hypot(x - seen.x, z - seen.z) < 2 && Math.abs(wrapAngle(yaw - seen.yaw)) < 0.05 && Math.abs(wide - seen.wide) < 0.04) return;
     this.seen = { x, z, yaw, wide };
     // Wider than the picture, so that nothing is missing at the edge until the next choice.
-    const view = { x, z, sin: Math.sin(yaw), cos: Math.cos(yaw), half: Math.cos(Math.min(1.5, wide + 0.15)) };
+    const view = { x, z, sin: Math.sin(yaw), cos: Math.cos(yaw), half: Math.cos(Math.min(1.5, wide + 0.15)), sx: this.sun.target.position.x, sz: this.sun.target.position.z, reach: this.box.reach };
     for (const f of this.fields) f.update(view);
   }
 
