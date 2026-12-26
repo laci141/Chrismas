@@ -3,7 +3,6 @@
 
 import * as THREE from 'three';
 
-const SHADOW = 78; // metres; the shadow picture reaches 48 to each side
 
 export class Field {
   /** @param spots x, z, matrix, color (optional)  @param size radius of the largest one in metres */
@@ -26,14 +25,14 @@ export class Field {
   /** Graphics "Low" uses the simpler shape far away. */
   setLow(low) { if (this.light) this.far.geometry = low ? this.light : this.geometry; }
 
-  /** @param view x, z, and the direction (sin, cos) and half width (cosine) of what the camera sees */
-  update({ x, z, sin, cos, half }) {
+  /** @param view x, z, the direction (sin, cos) and half width (cosine) of what the camera sees, and the circle
+   *  (sx, sz, reach) whose things have to throw shadows */
+  update({ x, z, sin, cos, half, sx, sz, reach }) {
     const count = [0, 0];
     const wide = Math.sqrt(1 - half * half);
     for (const s of this.spots) {
       const [dx, dz] = [s.x - x, s.z - z];
-      const far = Math.hypot(dx, dz);
-      const near = far < SHADOW;
+      const near = Math.hypot(s.x - sx, s.z - sz) < reach;
       // Distance to the edge of the view, positive outside.
       if (!near && Math.abs(dx * cos - dz * sin) * half - (dx * sin + dz * cos) * wide > this.size) continue;
       const mesh = near ? this.near : this.far;

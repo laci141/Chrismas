@@ -412,6 +412,8 @@ export function markTrail(scene, valley, sprite) {
     const mesh = new THREE.Mesh(arch, material);
     mesh.applyMatrix4(place);
     mesh.castShadow = true;
+    // Its own shadow material: with the shared one, three.js built a program late, in the middle of a race.
+    mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), new THREE.MeshStandardMaterial({ map: sign(i ? `Gate ${i}` : 'Start and finish', i ? '#5e1420' : '#173a2c'), side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.8 }));
     board.material.emissiveMap = board.material.map;
     board.position.set(0, 7.3, 0);

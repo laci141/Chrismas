@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26
+
+### Changed
+
+- On "High" the shadows now reach about 200 m ahead (before: about 66 m), so they no longer appear as the sleigh gets near.
+
 ## 2026-12-25
 
 ### Added
