@@ -1,6 +1,6 @@
 # Starfall Sleigh: project memory
 
-Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. State, open work, lessons and solved faults: `docs/HANDOFF.md`, read it before starting.
+Christmas game for the browser in three.js 0.180. Plain ES modules, no bundler. State, open work, lessons and solved faults: `docs/HANDOFF.md`, read it before starting. What was done last and what is left: `docs/MEMORIA.md`.
 
 ## How to work here
 

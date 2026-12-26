@@ -2,6 +2,10 @@
 
 ## 2026-12-26
 
+### Added
+
+- `docs/MEMORIA.md`: what was done in the last two days, lessons, and what is left.
+
 ### Changed
 
 - On "High" the shadows now reach about 200 m ahead (before: about 66 m), so they no longer appear as the sleigh gets near.
